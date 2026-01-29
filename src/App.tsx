@@ -1,3 +1,4 @@
+// src/App.tsx
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 
@@ -6,20 +7,13 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 
 // --- PUBLIC PAGES ---
 import LandingPage from './pages/LandingPage';
-import Login from './pages/Login'; 
+import Login from './pages/Login';
 import Register from './pages/Register';
-import AdminLogin from './pages/AdminLogin'; // Dedicated Admin Login
-import ApplicationSubmitted from './pages/ApplicationSubmitted';
+import Alumni2FA from './pages/Alumni2FA';
 import PendingApproval from './pages/PendingApproval';
 import Onboarding from './pages/Onboarding';
-<<<<<<< HEAD
-import Alumni2FA from './pages/Alumni2FA';
-=======
-import VerificationPage from './pages/admin/VerificationPage';
 import AdminLogin from './pages/AdminLogin';
-import ApplicationSubmitted from './pages/ApplicationSubmitted';
 import SignUpOptions from './pages/SignUpOptions';
->>>>>>> new-beginning
 
 // --- ADMIN PAGES ---
 import VerificationPage from './pages/admin/VerificationPage';
@@ -27,6 +21,7 @@ import RegistrationApprovals from './pages/admin/Registrationapprovals';
 import AlumniDirectory from './pages/admin/Alumnidirectory';
 import AlumniProfiles from './pages/admin/Alumniprofiles';
 import AllAlumniRecords from './pages/admin/Allalumnirecords';
+import ApplicationSubmitted from './pages/ApplicationSubmitted';
 
 // --- DASHBOARDS ---
 import AlumniDashboard from './components/dashboard/AlumniDashboard';
@@ -91,30 +86,25 @@ function AppRoutes() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
-      <Route path="/admin/login" element={<AdminLogin />} />
-<<<<<<< HEAD
-      
-      {/* Registration Steps */}
-      <Route path="/application-submitted" element={<ApplicationSubmitted />} />
-      <Route path="/pending-approval" element={<PendingApproval />} />
-      <Route path="/onboarding" element={<Onboarding />} />
       <Route path="/alumni/2fa" element={<Alumni2FA />} />
-=======
+      <Route path="/pending-approval" element={<PendingApproval />} />
+      <Route path="/application-submitted" element={<ApplicationSubmitted />} />
+      <Route path="/onboarding" element={<Onboarding />} />
+      <Route path="/admin/login" element={<AdminLogin />} />
       <Route path="/signup-options" element={<SignUpOptions />} />
->>>>>>> new-beginning
 
 
       {/* =========================================================
           ADMIN PORTAL (Real Data)
          ========================================================= */}
       <Route path="/admin/*" element={
-        <ProtectedRoute allowedRoles={['admin']}>
-          <DashboardLayout>
-            <Routes>
-              <Route path="dashboard" element={<DashboardAdmin />} />
-
+          <ProtectedRoute allowedRoles={['admin']}>
+            <DashboardLayout>
+              <Routes>
+                <Route path="dashboard" element={<DashboardAdmin />} />
+                
               {/* Alumni Management */}
-              <Route path="alumni/verify" element={<VerificationPage />} />
+                <Route path="alumni/verify" element={<VerificationPage />} />
               <Route path="alumni/approvals" element={<RegistrationApprovals />} />
               <Route path="alumni/directory" element={<AlumniDirectory />} />
               <Route path="alumni/profiles" element={<AlumniProfiles />} />
@@ -128,46 +118,48 @@ function AppRoutes() {
               <Route path="events/calendar" element={<ModulePlaceholder title="Events Calendar" module="Admin" />} />
               <Route path="reports" element={<ModulePlaceholder title="System Reports" module="Admin" />} />
 
-              <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
-            </Routes>
-          </DashboardLayout>
-        </ProtectedRoute>
+                <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
+              </Routes>
+            </DashboardLayout>
+          </ProtectedRoute>
       } />
 
       {/* =========================================================
           SUPER ADMIN PORTAL
          ========================================================= */}
       <Route path="/superadmin/*" element={
-        <ProtectedRoute allowedRoles={['superadmin']}>
-          <DashboardLayout>
-            <Routes>
+          <ProtectedRoute allowedRoles={['superadmin']}>
+            <DashboardLayout>
+              <Routes>
               <Route path="dashboard" element={<ModulePlaceholder title="Super Admin Dashboard" module="SuperAdmin" />} />
               <Route path="users/admins" element={<ModulePlaceholder title="Manage Admins" module="SuperAdmin" />} />
               <Route path="settings" element={<ModulePlaceholder title="System Settings" module="SuperAdmin" />} />
-              <Route path="*" element={<Navigate to="/superadmin/dashboard" replace />} />
-            </Routes>
-          </DashboardLayout>
-        </ProtectedRoute>
+                <Route path="*" element={<Navigate to="/superadmin/dashboard" replace />} />
+              </Routes>
+            </DashboardLayout>
+          </ProtectedRoute>
       } />
 
       {/* =========================================================
           ALUMNI PORTAL
          ========================================================= */}
       <Route path="/alumni/*" element={
-        <ProtectedRoute allowedRoles={['alumni']}>
-          <DashboardLayout>
-            <Routes>
-              <Route path="dashboard" element={<AlumniDashboard />} />
+          <ProtectedRoute allowedRoles={['alumni']}>
+            {/* DashboardLayout will now show AlumniSidebar */}
+            <DashboardLayout>
+              <Routes>
+                <Route path="dashboard" element={<AlumniDashboard />} />
               <Route path="profile" element={<ModulePlaceholder title="My Profile" module="Alumni" />} />
               <Route path="jobs" element={<ModulePlaceholder title="Job Opportunities" module="Alumni" />} />
               <Route path="events" element={<ModulePlaceholder title="Upcoming Events" module="Alumni" />} />
-              <Route path="*" element={<Navigate to="/alumni/dashboard" replace />} />
-            </Routes>
-          </DashboardLayout>
-        </ProtectedRoute>
-      } />
+                <Route path="*" element={<Navigate to="/alumni/dashboard" replace />} />
+              </Routes>
+            </DashboardLayout>
+          </ProtectedRoute>
+        }
+      />
 
-      {/* Fallback */}
+      {/* Catch-all redirect */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
