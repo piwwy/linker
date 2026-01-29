@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { supabase } from '../services/supabaseClient';
 import { ArrowLeft, Eye, EyeOff, Loader2, CheckCircle2, AlertTriangle, X } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+
 
 export default function AdminLogin() {
   const [email, setEmail] = useState('');
@@ -10,9 +11,25 @@ export default function AdminLogin() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
+  // Test Connection useEffect
+  useEffect(() => {
+    const testConnection = async () => {
+      try {
+        const { error } = await supabase.from('profiles').select('count', { count: 'exact', head: true });
+        if (error) {
+          console.error('❌ Supabase Connection Error:', error.message);
+        } else {
+          console.log('✅ Supabase Connection Successful! Tables are reachable.');
+        }
+      } catch (err) {
+        console.error('❌ Unexpected Connection Error:', err);
+      }
+    };
+    testConnection();
+  }, []);
+
   // Toast State
   const [toast, setToast] = useState<{ show: boolean; type: 'success' | 'error' | 'warning'; title: string; message: string } | null>(null);
-
   const showToast = (type: 'success' | 'error' | 'warning', title: string, message: string) => {
     setToast({ show: true, type, title, message });
     setTimeout(() => setToast(null), 3000);
@@ -21,6 +38,7 @@ export default function AdminLogin() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    
 
     try {
       console.log('🔐 Admin login attempt for:', email);
@@ -56,10 +74,16 @@ export default function AdminLogin() {
       // 3. Validate Admin Access - STRICT CHECK
       const allowedRoles = ['admin', 'superadmin', 'registrar'];
       
-      if (!allowedRoles.includes(profile.role)) {
-        await supabase.auth.signOut();
-        throw new Error("Access Denied: You are not an administrator.");
-      }
+      if (allowedRoles.includes(profile.role)) {
+  showToast('success', 'Access Granted', 'Welcome back!');
+  
+  // Imbis na switch sa loob ng timeout, gawin itong simple:
+  const targetPath = profile.role === 'superadmin' ? '/superadmin/dashboard' : '/admin/dashboard';
+  
+  setTimeout(() => {
+    navigate(targetPath, { replace: true });
+  }, 1000);
+}
 
       console.log('✅ Admin access granted for role:', profile.role);
       
@@ -69,15 +93,14 @@ export default function AdminLogin() {
       // 4. Redirect based on role - WITH DELAY FOR TOAST
       setTimeout(() => {
         switch (profile.role) {
-          case 'superadmin':
-            navigate('/superadmin/dashboard', { replace: true });
-            break;
-          case 'admin':
-          case 'registrar':
-          default:
-            navigate('/admin/dashboard', { replace: true });
-            break;
-        }
+  case 'superadmin':
+    return navigate('/superadmin/dashboard', { replace: true });
+  case 'admin':
+  case 'registrar':
+    return navigate('/admin/dashboard', { replace: true });
+  default:
+    throw new Error("Access Denied: Role not recognized.");
+}
       }, 1500);
 
     } catch (err: any) {
