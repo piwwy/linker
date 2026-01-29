@@ -12,7 +12,14 @@ import AdminLogin from './pages/AdminLogin'; // Dedicated Admin Login
 import ApplicationSubmitted from './pages/ApplicationSubmitted';
 import PendingApproval from './pages/PendingApproval';
 import Onboarding from './pages/Onboarding';
+<<<<<<< HEAD
 import Alumni2FA from './pages/Alumni2FA';
+=======
+import VerificationPage from './pages/admin/VerificationPage';
+import AdminLogin from './pages/AdminLogin';
+import ApplicationSubmitted from './pages/ApplicationSubmitted';
+import SignUpOptions from './pages/SignUpOptions';
+>>>>>>> new-beginning
 
 // --- ADMIN PAGES ---
 import VerificationPage from './pages/admin/VerificationPage';
@@ -85,12 +92,16 @@ function AppRoutes() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/admin/login" element={<AdminLogin />} />
+<<<<<<< HEAD
       
       {/* Registration Steps */}
       <Route path="/application-submitted" element={<ApplicationSubmitted />} />
       <Route path="/pending-approval" element={<PendingApproval />} />
       <Route path="/onboarding" element={<Onboarding />} />
       <Route path="/alumni/2fa" element={<Alumni2FA />} />
+=======
+      <Route path="/signup-options" element={<SignUpOptions />} />
+>>>>>>> new-beginning
 
 
       {/* =========================================================
