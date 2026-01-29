@@ -1,20 +1,26 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { supabase } from '../services/supabaseClient';
-import { ArrowLeft, Eye, EyeOff, ShieldAlert, Loader2 } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Loader2, CheckCircle2, AlertTriangle, X } from 'lucide-react';
 
 export default function AdminLogin() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+
+  // Toast State
+  const [toast, setToast] = useState<{ show: boolean; type: 'success' | 'error' | 'warning'; title: string; message: string } | null>(null);
+
+  const showToast = (type: 'success' | 'error' | 'warning', title: string, message: string) => {
+    setToast({ show: true, type, title, message });
+    setTimeout(() => setToast(null), 3000);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setError('');
 
     try {
       console.log('🔐 Admin login attempt for:', email);
@@ -26,7 +32,6 @@ export default function AdminLogin() {
       });
 
       if (authError) {
-        console.error('Auth Error:', authError);
         throw new Error("Invalid email or password.");
       }
 
@@ -43,52 +48,69 @@ export default function AdminLogin() {
         .eq('id', user.id)
         .single();
 
-      console.log('👤 Profile data:', profile);
-
-      if (profileError) {
-        console.error('Profile Error:', profileError);
+      if (profileError || !profile) {
         await supabase.auth.signOut();
         throw new Error("Profile error. Please contact IT support.");
-      }
-
-      if (!profile) {
-        await supabase.auth.signOut();
-        throw new Error("No profile found. Please contact IT support.");
       }
 
       // 3. Validate Admin Access - STRICT CHECK
       const allowedRoles = ['admin', 'superadmin', 'registrar'];
       
       if (!allowedRoles.includes(profile.role)) {
-        console.warn('Access denied for role:', profile.role);
         await supabase.auth.signOut();
         throw new Error("Access Denied: You are not an administrator.");
       }
 
       console.log('✅ Admin access granted for role:', profile.role);
+      
+      // Success Toast before redirect
+      showToast('success', 'Access Granted', 'Verifying credentials...');
 
-      // 4. Redirect based on role - DIRECT NAVIGATION
-      switch (profile.role) {
-        case 'superadmin':
-          navigate('/superadmin/dashboard', { replace: true });
-          break;
-        case 'admin':
-        case 'registrar':
-        default:
-          navigate('/admin/dashboard', { replace: true });
-          break;
-      }
+      // 4. Redirect based on role - WITH DELAY FOR TOAST
+      setTimeout(() => {
+        switch (profile.role) {
+          case 'superadmin':
+            navigate('/superadmin/dashboard', { replace: true });
+            break;
+          case 'admin':
+          case 'registrar':
+          default:
+            navigate('/admin/dashboard', { replace: true });
+            break;
+        }
+      }, 1500);
 
     } catch (err: any) {
       console.error('❌ Admin Login Error:', err);
-      setError(err.message || 'Login failed. Please try again.');
+      // Use Toast for errors
+      showToast('error', 'Login Failed', err.message || 'An unexpected error occurred.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-blue-100 px-4 font-sans">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-blue-100 px-4 font-sans relative">
+      
+      {/* Toast Notification Container */}
+      {toast && toast.show && (
+        <div className={`fixed top-6 right-6 z-50 flex items-start gap-3 px-4 py-3 rounded-xl shadow-2xl border animate-in slide-in-from-right duration-300 max-w-sm w-full bg-white ${
+          toast.type === 'success' ? 'border-green-500' : 
+          toast.type === 'warning' ? 'border-yellow-500' : 'border-red-500'
+        }`}>
+          <div className={`mt-0.5 ${toast.type === 'success' ? 'text-green-600' : toast.type === 'warning' ? 'text-yellow-600' : 'text-red-600'}`}>
+            {toast.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : toast.type === 'warning' ? <AlertTriangle className="w-5 h-5" /> : <X className="w-5 h-5" />}
+          </div>
+          <div>
+            <h4 className={`text-sm font-bold ${toast.type === 'success' ? 'text-green-800' : toast.type === 'warning' ? 'text-yellow-800' : 'text-red-800'}`}>{toast.title}</h4>
+            <p className="text-xs text-gray-600 mt-1">{toast.message}</p>
+          </div>
+          <button onClick={() => setToast(null)} className="ml-auto text-gray-400 hover:text-gray-600">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       <div className="max-w-md w-full">
         <div className="bg-white rounded-2xl shadow-xl p-8 border border-white/50">
           
@@ -106,14 +128,6 @@ export default function AdminLogin() {
               Administrator Portal
             </div>
           </div>
-
-          {/* Error Alert */}
-          {error && (
-            <div className="mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm rounded-r-lg flex items-start gap-3 animate-in fade-in slide-in-from-top-2">
-              <ShieldAlert className="w-5 h-5 flex-shrink-0" />
-              <span className="font-medium">{error}</span>
-            </div>
-          )}
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>

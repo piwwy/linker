@@ -95,35 +95,47 @@ function AppRoutes() {
 
 
       {/* =========================================================
-          ADMIN PORTAL (Real Data)
+          ADMIN PORTAL (Real Data & Modules)
          ========================================================= */}
       <Route path="/admin/*" element={
           <ProtectedRoute allowedRoles={['admin']}>
             <DashboardLayout>
               <Routes>
+                {/* 1. Main Dashboard */}
                 <Route path="dashboard" element={<DashboardAdmin />} />
                 
-              {/* Alumni Management */}
+                {/* 2. Alumni Management (Working Pages) */}
                 <Route path="alumni/verify" element={<VerificationPage />} />
-              <Route path="alumni/approvals" element={<RegistrationApprovals />} />
-              <Route path="alumni/directory" element={<AlumniDirectory />} />
-              <Route path="alumni/profiles" element={<AlumniProfiles />} />
-              <Route path="alumni/records" element={<AllAlumniRecords />} />
+                <Route path="alumni/approvals" element={<RegistrationApprovals />} />
+                <Route path="alumni/directory" element={<AlumniDirectory />} />
+                <Route path="alumni/profiles" element={<AlumniProfiles />} />
+                <Route path="alumni/records" element={<AllAlumniRecords />} />
+                
+                {/* 3. ALIGNED MODULES (Jobs, Events, Tracking - Placeholders muna) */}
+                
+                {/* Career & Tracking */}
+                <Route path="tracking/career" element={<ModulePlaceholder title="Career Tracking" module="Admin" />} />
+                <Route path="tracking/analytics" element={<ModulePlaceholder title="Employment Analytics" module="Admin" />} />
+                
+                {/* Jobs Management (Matches Alumni 'Jobs') */}
+                <Route path="jobs/board" element={<ModulePlaceholder title="Manage Job Board" module="Admin" />} />
+                <Route path="jobs/post" element={<ModulePlaceholder title="Post New Job" module="Admin" />} />
+                
+                {/* Events Management (Matches Alumni 'Events') */}
+                <Route path="events/calendar" element={<ModulePlaceholder title="Events Calendar" module="Admin" />} />
+                <Route path="events/create" element={<ModulePlaceholder title="Create New Event" module="Admin" />} />
+                <Route path="events/attendance" element={<ModulePlaceholder title="Attendance Logs" module="Admin" />} />
 
-              {/* Modules ready for Claude */}
-              <Route path="tracking/career" element={<ModulePlaceholder title="Career Tracking" module="Admin" />} />
-              <Route path="tracking/analytics" element={<ModulePlaceholder title="Employment Analytics" module="Admin" />} />
-              <Route path="jobs/board" element={<ModulePlaceholder title="Manage Job Board" module="Admin" />} />
-              <Route path="jobs/post" element={<ModulePlaceholder title="Post New Job" module="Admin" />} />
-              <Route path="events/calendar" element={<ModulePlaceholder title="Events Calendar" module="Admin" />} />
-              <Route path="reports" element={<ModulePlaceholder title="System Reports" module="Admin" />} />
+                {/* Communication & Reports */}
+                <Route path="reports" element={<ModulePlaceholder title="System Reports" module="Admin" />} />
+                <Route path="announcements" element={<ModulePlaceholder title="Post Announcements" module="Admin" />} />
 
+                {/* Fallback */}
                 <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
               </Routes>
             </DashboardLayout>
           </ProtectedRoute>
       } />
-
       {/* =========================================================
           SUPER ADMIN PORTAL
          ========================================================= */}

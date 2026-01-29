@@ -1,19 +1,25 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../services/supabaseClient';
-import { LogIn, Home, UserCheck, AlertCircle } from 'lucide-react';
+import { LogIn, Home, UserCheck, CheckCircle2, AlertTriangle, X } from 'lucide-react';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  
+  // Toast State
+  const [toast, setToast] = useState<{ show: boolean; type: 'success' | 'error' | 'warning'; title: string; message: string } | null>(null);
+
+  const showToast = (type: 'success' | 'error' | 'warning', title: string, message: string) => {
+    setToast({ show: true, type, title, message });
+    setTimeout(() => setToast(null), 3000);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setError('');
 
     try {
       console.log('🔐 Attempting login for:', email);
@@ -23,8 +29,6 @@ export default function Login() {
         email,
         password,
       });
-
-      console.log('🔑 Auth Response:', { data, error });
 
       if (error) throw error;
 
@@ -38,44 +42,46 @@ export default function Login() {
           .eq('id', data.user.id)
           .single();
 
-        console.log('👤 Profile Response:', { profile, profileError });
-
         if (profileError) {
-          console.error('❌ Profile Error:', profileError);
           throw new Error('Could not fetch profile. Please contact support.');
         }
 
         if (!profile) {
-          console.error('❌ No profile found for user');
           throw new Error('Profile not found. Please complete registration.');
         }
 
         // 3. Logic for Redirection
-if (profile?.role === 'alumni') {
-    // ... existing alumni logic ...
-    if (profile.status === 'verified') navigate('/alumni/2fa');
-    else if (profile.status === 'pending_approval') navigate('/pending-approval');
-    else if (profile.status === 'rejected') {
-        await supabase.auth.signOut();
-        throw new Error("Your application was declined.");
-    } else {
-        navigate('/onboarding');
-    }
-
-} else {
-    // --- CONSOLIDATION FIX ---
-    // Both Admin and Registrar go to /admin/dashboard
-    if (profile?.role === 'admin' || profile?.role === 'registrar') {
-        navigate('/admin/dashboard'); 
-    } else if (profile?.role === 'superadmin') {
-        navigate('/superadmin/dashboard');
-    }
+        if (profile?.role === 'alumni') {
+            if (profile.status === 'verified') {
+                showToast('success', 'Login Successful', 'Welcome back! Redirecting to security check...'); 
+                setTimeout(() => navigate('/alumni/2fa'), 1500); 
+            } else if (profile.status === 'pending_approval') {
+                showToast('warning', 'Application Pending', 'Your account is still being verified by the Registrar.'); 
+                setTimeout(() => navigate('/pending-approval'), 1500);
+            } else if (profile.status === 'rejected') {
+                await supabase.auth.signOut();
+                showToast('error', 'Access Denied', 'Your application was declined. Please contact support.'); 
+                throw new Error("Your application was declined.");
+            } else {
+                navigate('/onboarding');
+            }
+        } else {
+            // Admin / Staff Logic
+            if (profile?.role === 'admin' || profile?.role === 'registrar') {
+                showToast('success', 'Admin Access Granted', 'Welcome back to the management portal.'); 
+                setTimeout(() => navigate('/admin/dashboard'), 1500); 
+            } else if (profile?.role === 'superadmin') {
+                showToast('success', 'Super Admin Access', 'System settings unlocked.'); 
+                setTimeout(() => navigate('/superadmin/dashboard'), 1500);
+            }
         }
       }
+      
     } catch (err: any) {
       console.error('❌ Login Error:', err);
-      setError(err.message || 'Failed to sign in');
-      // If error (like rejected), sign out immediately
+      // Use Toast for errors instead of static div
+      showToast('error', 'Login Failed', err.message || 'Invalid email or password.');
+      
       if (err.message.includes("declined")) {
         await supabase.auth.signOut();
       }
@@ -87,6 +93,25 @@ if (profile?.role === 'alumni') {
   return (
     <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 relative overflow-hidden">
       
+      {/* Toast Notification Container */}
+      {toast && toast.show && (
+        <div className={`fixed top-6 right-6 z-50 flex items-start gap-3 px-4 py-3 rounded-xl shadow-2xl border animate-in slide-in-from-right duration-300 max-w-sm w-full bg-white ${
+          toast.type === 'success' ? 'border-green-500' : 
+          toast.type === 'warning' ? 'border-yellow-500' : 'border-red-500'
+        }`}>
+          <div className={`mt-0.5 ${toast.type === 'success' ? 'text-green-600' : toast.type === 'warning' ? 'text-yellow-600' : 'text-red-600'}`}>
+            {toast.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : toast.type === 'warning' ? <AlertTriangle className="w-5 h-5" /> : <X className="w-5 h-5" />}
+          </div>
+          <div>
+            <h4 className={`text-sm font-bold ${toast.type === 'success' ? 'text-green-800' : toast.type === 'warning' ? 'text-yellow-800' : 'text-red-800'}`}>{toast.title}</h4>
+            <p className="text-xs text-gray-600 mt-1">{toast.message}</p>
+          </div>
+          <button onClick={() => setToast(null)} className="ml-auto text-gray-400 hover:text-gray-600">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Background Decor */}
       <div className="absolute top-0 left-0 w-full h-full overflow-hidden z-0 pointer-events-none">
         <div className="absolute top-[-10%] right-[-5%] w-96 h-96 bg-blue-600/20 rounded-full blur-[100px] animate-pulse" />
@@ -138,13 +163,6 @@ if (profile?.role === 'alumni') {
             <p className="text-gray-500 text-sm mt-1">Enter your credentials to access your account.</p>
           </div>
 
-          {error && (
-            <div className="mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 rounded-r flex items-start gap-3 animate-in slide-in-from-top-2">
-              <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-              <span className="text-sm">{error}</span>
-            </div>
-          )}
-
           <form onSubmit={handleSubmit} className="space-y-6">
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1.5">Email Address</label>
@@ -192,8 +210,8 @@ if (profile?.role === 'alumni') {
             <p className="text-sm text-gray-600">
               Don't have an account?{' '}
               <Link to="/signup-options" className="text-blue-600 font-semibold hover:underline">
-  Create one now
-</Link>
+                Create one now
+              </Link>
             </p>
             
             <Link to="/" className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600 transition-colors">
