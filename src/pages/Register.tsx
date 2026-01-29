@@ -101,14 +101,7 @@ const Register: React.FC = () => {
     setToast({ show: true, type, title, message });
     setTimeout(() => setToast(null), 4000);
   };
-<<<<<<< HEAD
 
-=======
-  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
-
-
-  // Form Data
->>>>>>> new-beginning
   const [formData, setFormData] = useState({
     firstName: '', lastName: '', middleName: '', suffix: '',
     birthday: '', email: '', mobile: '',
@@ -151,10 +144,6 @@ const Register: React.FC = () => {
     if (errors[name]) setErrors(prev => ({ ...prev, [name]: '' }));
   };
 
-<<<<<<< HEAD
-=======
-
->>>>>>> new-beginning
   const checkEmailAvailability = async () => {
     if (!formData.email || !formData.email.includes('@')) return;
     try {
@@ -334,12 +323,6 @@ const Register: React.FC = () => {
           </button>
         </div>
       )}
-<<<<<<< HEAD
-=======
-      {/* ------------------------------------- */}
-
-    
->>>>>>> new-beginning
 
       <div className="bg-white w-full max-w-5xl min-h-[700px] rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row relative z-10">
         
