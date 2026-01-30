@@ -7,12 +7,12 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 
 // --- PUBLIC PAGES ---
 import LandingPage from './pages/LandingPage';
-import Login from './pages/Login';
+import Login from './pages/Login'; // Unified Login Page
 import Register from './pages/Register';
 import Alumni2FA from './pages/Alumni2FA';
 import PendingApproval from './pages/PendingApproval';
 import Onboarding from './pages/Onboarding';
-import AdminLogin from './pages/AdminLogin';
+// REMOVED: import AdminLogin from './pages/AdminLogin'; <-- DELETE THIS
 import SignUpOptions from './pages/SignUpOptions';
 
 // --- ADMIN PAGES ---
@@ -30,7 +30,7 @@ import DashboardAdmin from './components/dashboard/DashboardAdmin';
 // --- LAYOUTS ---
 import DashboardLayout from './layouts/DashboardLayout';
 
-// --- PROTECTED ROUTE (Real Security) ---
+// --- PROTECTED ROUTE (Role Checker) ---
 interface ProtectedRouteProps {
   children: React.ReactNode;
   allowedRoles?: string[];
@@ -47,14 +47,14 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles 
     );
   }
 
-  // If not logged in, send to Login
+  // Kung hindi naka-login, balik sa Unified Login
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
-  // Role-based Access Control
+  // Security Gate: Check Role
   if (allowedRoles && user && !allowedRoles.includes(user.role)) {
-    // If Admin tries to access Alumni pages, or vice versa
+    // Redirect sa tamang dashboard base sa role ng user
     switch (user.role) {
       case 'superadmin': return <Navigate to="/superadmin/dashboard" replace />;
       case 'admin': return <Navigate to="/admin/dashboard" replace />;
@@ -66,15 +66,12 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles 
   return <>{children}</>;
 };
 
-// --- PLACEHOLDER (For future Claude generation) ---
+// --- PLACEHOLDER ---
 const ModulePlaceholder: React.FC<{ title: string; module: string }> = ({ title, module }) => (
   <div className="p-8">
     <div className="bg-white border-2 border-dashed border-indigo-200 rounded-2xl p-16 text-center shadow-sm">
       <h1 className="text-3xl font-bold text-gray-800 mb-2">{title}</h1>
       <p className="text-gray-500 mb-6">Module: {module}</p>
-      <button className="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 transition">
-        Initialize Module
-      </button>
     </div>
   </div>
 );
@@ -84,58 +81,45 @@ function AppRoutes() {
     <Routes>
       {/* --- PUBLIC ACCESS --- */}
       <Route path="/" element={<LandingPage />} />
-      <Route path="/login" element={<Login />} />
+      <Route path="/login" element={<Login />} /> {/* UNIFIED LOGIN */}
       <Route path="/register" element={<Register />} />
       <Route path="/alumni/2fa" element={<Alumni2FA />} />
       <Route path="/pending-approval" element={<PendingApproval />} />
       <Route path="/application-submitted" element={<ApplicationSubmitted />} />
       <Route path="/onboarding" element={<Onboarding />} />
-      <Route path="/admin/login" element={<AdminLogin />} />
       <Route path="/signup-options" element={<SignUpOptions />} />
+      
+      {/* DELETE THIS LINE: <Route path="/admin/login" ... /> */}
 
 
       {/* =========================================================
-          ADMIN PORTAL (Real Data & Modules)
+          ADMIN PORTAL
          ========================================================= */}
       <Route path="/admin/*" element={
-          <ProtectedRoute allowedRoles={['admin']}>
+          <ProtectedRoute allowedRoles={['admin', 'registrar']}> {/* Added registrar just in case */}
             <DashboardLayout>
               <Routes>
-                {/* 1. Main Dashboard */}
                 <Route path="dashboard" element={<DashboardAdmin />} />
                 
-                {/* 2. Alumni Management (Working Pages) */}
+                {/* Management Pages */}
                 <Route path="alumni/verify" element={<VerificationPage />} />
                 <Route path="alumni/approvals" element={<RegistrationApprovals />} />
                 <Route path="alumni/directory" element={<AlumniDirectory />} />
                 <Route path="alumni/profiles" element={<AlumniProfiles />} />
                 <Route path="alumni/records" element={<AllAlumniRecords />} />
                 
-                {/* 3. ALIGNED MODULES (Jobs, Events, Tracking - Placeholders muna) */}
-                
-                {/* Career & Tracking */}
+                {/* Placeholders */}
                 <Route path="tracking/career" element={<ModulePlaceholder title="Career Tracking" module="Admin" />} />
-                <Route path="tracking/analytics" element={<ModulePlaceholder title="Employment Analytics" module="Admin" />} />
-                
-                {/* Jobs Management (Matches Alumni 'Jobs') */}
                 <Route path="jobs/board" element={<ModulePlaceholder title="Manage Job Board" module="Admin" />} />
-                <Route path="jobs/post" element={<ModulePlaceholder title="Post New Job" module="Admin" />} />
-                
-                {/* Events Management (Matches Alumni 'Events') */}
                 <Route path="events/calendar" element={<ModulePlaceholder title="Events Calendar" module="Admin" />} />
-                <Route path="events/create" element={<ModulePlaceholder title="Create New Event" module="Admin" />} />
-                <Route path="events/attendance" element={<ModulePlaceholder title="Attendance Logs" module="Admin" />} />
-
-                {/* Communication & Reports */}
                 <Route path="reports" element={<ModulePlaceholder title="System Reports" module="Admin" />} />
-                <Route path="announcements" element={<ModulePlaceholder title="Post Announcements" module="Admin" />} />
 
-                {/* Fallback */}
                 <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
               </Routes>
             </DashboardLayout>
           </ProtectedRoute>
       } />
+
       {/* =========================================================
           SUPER ADMIN PORTAL
          ========================================================= */}
@@ -143,9 +127,8 @@ function AppRoutes() {
           <ProtectedRoute allowedRoles={['superadmin']}>
             <DashboardLayout>
               <Routes>
-              <Route path="dashboard" element={<ModulePlaceholder title="Super Admin Dashboard" module="SuperAdmin" />} />
-              <Route path="users/admins" element={<ModulePlaceholder title="Manage Admins" module="SuperAdmin" />} />
-              <Route path="settings" element={<ModulePlaceholder title="System Settings" module="SuperAdmin" />} />
+                <Route path="dashboard" element={<ModulePlaceholder title="Super Admin Dashboard" module="SuperAdmin" />} />
+                <Route path="settings" element={<ModulePlaceholder title="System Settings" module="SuperAdmin" />} />
                 <Route path="*" element={<Navigate to="/superadmin/dashboard" replace />} />
               </Routes>
             </DashboardLayout>
@@ -157,13 +140,12 @@ function AppRoutes() {
          ========================================================= */}
       <Route path="/alumni/*" element={
           <ProtectedRoute allowedRoles={['alumni']}>
-            {/* DashboardLayout will now show AlumniSidebar */}
             <DashboardLayout>
               <Routes>
                 <Route path="dashboard" element={<AlumniDashboard />} />
-              <Route path="profile" element={<ModulePlaceholder title="My Profile" module="Alumni" />} />
-              <Route path="jobs" element={<ModulePlaceholder title="Job Opportunities" module="Alumni" />} />
-              <Route path="events" element={<ModulePlaceholder title="Upcoming Events" module="Alumni" />} />
+                <Route path="profile" element={<ModulePlaceholder title="My Profile" module="Alumni" />} />
+                <Route path="jobs" element={<ModulePlaceholder title="Job Opportunities" module="Alumni" />} />
+                <Route path="events" element={<ModulePlaceholder title="Upcoming Events" module="Alumni" />} />
                 <Route path="*" element={<Navigate to="/alumni/dashboard" replace />} />
               </Routes>
             </DashboardLayout>
@@ -171,7 +153,6 @@ function AppRoutes() {
         }
       />
 
-      {/* Catch-all redirect */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

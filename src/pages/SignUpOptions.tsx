@@ -6,19 +6,26 @@ import { Mail, ArrowLeft } from 'lucide-react'; // Inalis ang Chrome icon
 const SignUpOptions: React.FC = () => {
   // Line 7: INALIS NA DITO (Dahil Link gamit mo sa baba)
 
-  const handleGoogleLogin = async () => {
-    try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: { 
-          redirectTo: `${window.location.origin}/onboarding` 
+const handleGoogleLogin = async () => {
+  try {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        // Dito ang magic: Kukunin nito kung ano ang current website URL (localhost man o netlify)
+        // at idudugtong ang '/onboarding'
+        redirectTo: `${window.location.origin}/onboarding`, 
+        queryParams: {
+          access_type: 'offline',
+          prompt: 'consent',
         },
-      });
-      if (error) throw error;
-    } catch (error: any) {
-      alert("Google Login Failed: " + error.message);
-    }
-  };
+      },
+    });
+
+    if (error) throw error;
+  } catch (error) {
+    console.error('Error logging in with Google:', error);
+  }
+};
 
   return (
     <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
