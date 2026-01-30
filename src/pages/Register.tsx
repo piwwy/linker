@@ -200,21 +200,17 @@ const Register: React.FC = () => {
   
   const handleBack = () => setStep((prev) => prev - 1);
 
-  // --- CLEAN SUBMIT LOGIC (MANUAL ONLY) ---
-  const handleSubmit = async (e: React.FormEvent) => {
+// Sa loob ng Register.tsx
+
+const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault(); 
     e.stopPropagation();
 
-    // 1. Captcha Check
+    // 1. Basic Validation
     if (captchaInput !== captcha.answer) {
       showToast('error', 'Wrong Captcha', 'Please solve the math problem correctly.');
       generateCaptcha();
       return; 
-    }
-
-    if (errors.email) {
-      showToast('error', 'Invalid Email', 'Please provide a unique email address.');
-      return;
     }
 
     if (!formData.agreedToPrivacy) {
@@ -222,12 +218,22 @@ const Register: React.FC = () => {
       return;
     }
 
-    if (!validateStep(3)) return;
-    
     setLoading(true);
 
     try {
-      // 2. Register with Supabase Auth
+      // 2. CHECK IF EMAIL EXISTS IN PROFILES (Manual Check)
+      // Iwasan natin ang 422 error by checking first
+      const { data: existingProfile } = await supabase
+        .from('profiles')
+        .select('email')
+        .eq('email', formData.email)
+        .maybeSingle();
+
+      if (existingProfile) {
+        throw new Error("This email is already registered. Please login.");
+      }
+
+      // 3. Register with Supabase Auth
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email: formData.email,
         password: formData.password,
@@ -243,48 +249,54 @@ const Register: React.FC = () => {
       if (authError) throw authError;
 
       if (authData.user) {
-        // 3. Save Profile to Database (Using exact column names)
-        const combinedVerification = `Adviser: ${formData.adviserName} | Section: ${formData.section}`;
-        
+        // 4. PREPARE DATA FOR DB
+        // Siguraduhin natin na tama ang format bago isend
+        const profilePayload = { 
+            id: authData.user.id,
+            email: formData.email,
+            first_name: formData.firstName,
+            last_name: formData.lastName,
+            middle_name: formData.middleName || null,
+            suffix: formData.suffix || null,
+            birthday: formData.birthday,
+            // CHECK: Kung 'mobile' ang pangalan sa database, palitan ito ng 'mobile'
+            mobile_number: formData.mobile, 
+            batch_year: formData.batchYear,
+            course: formData.course,
+            // CHECK: Ensure number ito kung Integer ang nasa DB
+            student_id: formData.studentId ? parseInt(formData.studentId) : null,
+            verification_answer: `Adviser: ${formData.adviserName} | Section: ${formData.section}`,
+            role: 'alumni',
+            status: 'pending_approval',
+            avatar_url: `https://ui-avatars.com/api/?name=${formData.firstName}+${formData.lastName}&background=random`
+        };
+
+        console.log("Sending to Supabase:", profilePayload); // Debugger
+
+        // 5. INSERT TO PROFILES TABLE
         const { error: profileError } = await supabase
           .from('profiles')
-          .upsert([
-            { 
-              id: authData.user.id,
-              email: formData.email,
-              first_name: formData.firstName,
-              last_name: formData.lastName,
-              middle_name: formData.middleName || null,
-              suffix: formData.suffix || null,
-              birthday: formData.birthday,
-              mobile_number: formData.mobile, // Matches SQL "mobile_number"
-              batch_year: formData.batchYear,
-              course: formData.course,
-              student_id: formData.studentId || null,
-              verification_answer: combinedVerification,
-              role: 'alumni',
-              status: 'pending_approval',
-              avatar_url: `https://ui-avatars.com/api/?name=${formData.firstName}+${formData.lastName}&background=random`
-            }
-          ], { onConflict: 'id' });
+          .insert([profilePayload]);
 
-        if (profileError) throw profileError;
+        if (profileError) {
+            console.error("Database Insert Error:", profileError);
+            throw new Error(`Database Error: ${profileError.message} (Check Console)`);
+        }
 
-        // 4. Force Logout (So they can't browse without approval)
+        // 6. SUCCESS
         await supabase.auth.signOut();
-
-        // 5. Success!
-        showToast('success', 'Application Submitted!', 'Redirecting to confirmation...');
-        
+        showToast('success', 'Application Submitted!', 'Redirecting...');
         setTimeout(() => {
           navigate('/application-submitted'); 
         }, 1500);
       }
 
     } catch (error: any) {
-      console.error("Registration Error:", error);
-      if (error.message?.includes("already registered") || error.message?.includes("unique constraint")) {
-        showToast('error', 'Account Exists', 'This email is already registered. Please login instead.');
+      console.error("Full Error Object:", error);
+      
+      // Handle "User already registered" specifically
+      if (error.message?.includes("already registered") || error.status === 422) {
+        showToast('error', 'Account Exists', 'This email is taken. Please Log In.');
       } else {
         showToast('error', 'Registration Failed', error.message);
       }

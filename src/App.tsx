@@ -1,6 +1,15 @@
 // src/App.tsx
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import {
+  Briefcase, 
+  BarChart3, 
+  Calendar, 
+  Megaphone, 
+  FileText,
+ 
+} from 'lucide-react';
+
 
 // USE THE REAL AUTH CONTEXT
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -15,13 +24,10 @@ import Onboarding from './pages/Onboarding';
 // REMOVED: import AdminLogin from './pages/AdminLogin'; <-- DELETE THIS
 import SignUpOptions from './pages/SignUpOptions';
 
-// --- ADMIN PAGES ---
-import VerificationPage from './pages/admin/VerificationPage';
-import RegistrationApprovals from './pages/admin/Registrationapprovals';
-import AlumniDirectory from './pages/admin/Alumnidirectory';
-import AlumniProfiles from './pages/admin/Alumniprofiles';
+// --- ADMIN PAGES (Matched with your specific filenames) ---
+import RegistrationApprovals from './pages/admin/Registrationapprovals'; // Note: small 'a'
 import AllAlumniRecords from './pages/admin/Allalumnirecords';
-import ApplicationSubmitted from './pages/ApplicationSubmitted';
+import MasterListUpload from './pages/admin/MasterListUpload';
 
 // --- DASHBOARDS ---
 import AlumniDashboard from './components/dashboard/AlumniDashboard';
@@ -29,6 +35,8 @@ import DashboardAdmin from './components/dashboard/DashboardAdmin';
 
 // --- LAYOUTS ---
 import DashboardLayout from './layouts/DashboardLayout';
+import AdminPageLayout from './components/admin/AdminPageLayout';
+
 
 // --- PROTECTED ROUTE (Role Checker) ---
 interface ProtectedRouteProps {
@@ -79,47 +87,94 @@ const ModulePlaceholder: React.FC<{ title: string; module: string }> = ({ title,
 function AppRoutes() {
   return (
     <Routes>
-      {/* --- PUBLIC ACCESS --- */}
+     {/* PUBLIC ROUTES */}
       <Route path="/" element={<LandingPage />} />
-      <Route path="/login" element={<Login />} /> {/* UNIFIED LOGIN */}
+      <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/alumni/2fa" element={<Alumni2FA />} />
       <Route path="/pending-approval" element={<PendingApproval />} />
-      <Route path="/application-submitted" element={<ApplicationSubmitted />} />
       <Route path="/onboarding" element={<Onboarding />} />
       <Route path="/signup-options" element={<SignUpOptions />} />
-      
-      {/* DELETE THIS LINE: <Route path="/admin/login" ... /> */}
 
 
       {/* =========================================================
-          ADMIN PORTAL
-         ========================================================= */}
-      <Route path="/admin/*" element={
-          <ProtectedRoute allowedRoles={['admin', 'registrar']}> {/* Added registrar just in case */}
-            <DashboardLayout>
-              <Routes>
-                <Route path="dashboard" element={<DashboardAdmin />} />
-                
-                {/* Management Pages */}
-                <Route path="alumni/verify" element={<VerificationPage />} />
-                <Route path="alumni/approvals" element={<RegistrationApprovals />} />
-                <Route path="alumni/directory" element={<AlumniDirectory />} />
-                <Route path="alumni/profiles" element={<AlumniProfiles />} />
-                <Route path="alumni/records" element={<AllAlumniRecords />} />
-                
-                {/* Placeholders */}
-                <Route path="tracking/career" element={<ModulePlaceholder title="Career Tracking" module="Admin" />} />
-                <Route path="jobs/board" element={<ModulePlaceholder title="Manage Job Board" module="Admin" />} />
-                <Route path="events/calendar" element={<ModulePlaceholder title="Events Calendar" module="Admin" />} />
-                <Route path="reports" element={<ModulePlaceholder title="System Reports" module="Admin" />} />
+    ADMIN PORTAL 
+   ========================================================= */}
+<Route path="/admin/*" element={
+  <ProtectedRoute allowedRoles={['admin', 'registrar']}>
+    <DashboardLayout>
+      <Routes>
+    <Route path="dashboard" element={<DashboardAdmin />} />
 
-                <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
-              </Routes>
-            </DashboardLayout>
-          </ProtectedRoute>
-      } />
+    {/* MATCHING SIDEBAR PATHS: */}
+    
+    {/* Sidebar: /admin/approvals */}
+    <Route path="approvals" element={<RegistrationApprovals />} /> 
 
+    {/* Sidebar: /admin/records */}
+    <Route path="records" element={<AllAlumniRecords />} /> 
+
+    {/* Sidebar: /admin/upload */}
+    <Route path="upload" element={<MasterListUpload />} />
+        {/* 3. Career Tracking & Analytics (NEW - Gamit ang Layout) */}
+        <Route path="tracking/career" element={
+          <AdminPageLayout 
+            title="Career Tracking" 
+            subtitle="Monitor alumni employment status and progress"
+            icon={Briefcase}
+          />
+        } />
+        <Route path="tracking/analytics" element={
+          <AdminPageLayout 
+            title="Data Analytics" 
+            subtitle="Visual reports and demographics"
+            icon={BarChart3}
+          />
+        } />
+
+        {/* 4. Job Board Management */}
+        <Route path="jobs/board" element={
+          <AdminPageLayout 
+            title="Job Board Manager" 
+            subtitle="Approve and manage job postings"
+            icon={Briefcase}
+            action={<button className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-bold">Post New Job</button>}
+          />
+        } />
+
+        {/* 5. Events Management */}
+        <Route path="events/calendar" element={
+          <AdminPageLayout 
+            title="Events Calendar" 
+            subtitle="Schedule homecoming and webinars"
+            icon={Calendar}
+            action={<button className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-bold">Create Event</button>}
+          />
+        } />
+
+        {/* 6. Communication & Reports */}
+        <Route path="communication/email" element={
+          <AdminPageLayout 
+            title="Email Blasts" 
+            subtitle="Send announcements to alumni batches"
+            icon={Megaphone}
+          />
+        } />
+        <Route path="reports" element={
+          <AdminPageLayout 
+            title="System Reports" 
+            subtitle="Downloadable PDF and Excel reports"
+            icon={FileText}
+          />
+        } />
+
+        {/* Catch-all: Ito ang dahilan kung bakit bumabalik sa dashboard dati. 
+            Ngayon, gagana na ang mga nasa taas kaya hindi na ito tatamaan agad. */}
+        <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
+      </Routes>
+    </DashboardLayout>
+  </ProtectedRoute>
+} />
       {/* =========================================================
           SUPER ADMIN PORTAL
          ========================================================= */}

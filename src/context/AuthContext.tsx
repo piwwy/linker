@@ -1,111 +1,110 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { supabase } from '../services/supabaseClient';
 
-// Define the shape of the context
-interface AuthContextType {
-  user: any;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  role: string | null;
+// User type definition
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  avatar?: string;
+  status?: string; // Added status for better type safety
 }
 
-const AuthContext = createContext<AuthContextType>({
-  user: null,
-  isAuthenticated: false,
-  isLoading: true,
-  role: null,
-});
+interface AuthContextType {
+  user: User | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  logout: () => Promise<void>; // FIX: Ginawa nating Promise<void> para match sa async function
+}
 
-export const useAuth = () => useContext(AuthContext);
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<any>(null);
-  const [role, setRole] = useState<string | null>(null);
+export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Helper to fetch role from profiles table
-  const fetchRole = async (userId: string) => {
-    try {
-      // FIX: Tinanggal natin ang 'error' kase di naman ginagamit. "data" lang ang kinuha natin.
-      const { data } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', userId)
-        .single();
-      
-      if (data) return data.role;
-      return 'alumni'; // Default fallback
-    } catch (error) {
-      console.error("Error fetching role:", error);
-      return null;
-    }
-  };
-
   useEffect(() => {
-    let mounted = true;
-
-    // 1. Check active session immediately on load
-    const initializeAuth = async () => {
+    // 1. Check current session pag-load ng page
+    const checkSession = async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        
         if (session?.user) {
-          setUser(session.user);
-          const userRole = await fetchRole(session.user.id);
-          if (mounted) setRole(userRole);
-        } else {
-          // No session found
-          if (mounted) {
-            setUser(null);
-            setRole(null);
-          }
+          await fetchProfile(session.user.id, session.user.email!);
         }
       } catch (error) {
-        console.error("Auth initialization error:", error);
+        console.error('Session check error:', error);
       } finally {
-        // PINAKA-IMPORTANTE: Kahit may error o wala, tigil ang loading!
-        if (mounted) setIsLoading(false);
+        setIsLoading(false);
       }
     };
 
-    initializeAuth();
+    checkSession();
 
-    // 2. Listen for changes (Login, Logout, Auto-refresh)
+    // 2. Makinig sa Login/Logout events real-time
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (session?.user) {
-        setUser(session.user);
-        const userRole = await fetchRole(session.user.id);
-        if (mounted) {
-          setRole(userRole);
-          setIsLoading(false); // Stop loading immediately on login
-        }
+        setIsLoading(true);
+        await fetchProfile(session.user.id, session.user.email!);
       } else {
-        if (mounted) {
-          setUser(null);
-          setRole(null);
-          setIsLoading(false); // Stop loading immediately on logout
-        }
+        setUser(null);
+        setIsLoading(false);
       }
     });
 
     return () => {
-      mounted = false;
       subscription.unsubscribe();
     };
   }, []);
 
-  // Force loading to false after 2 seconds (Safety Valve para hindi ma-stuck forever)
-  useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 2000);
-    return () => clearTimeout(timer);
-  }, []);
+  // Helper para kunin ang ROLE sa profiles table
+  const fetchProfile = async (userId: string, email: string) => {
+    try {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('*') // Select all para makuha pati status
+        .eq('id', userId)
+        .single();
 
-  const value = {
-    user,
-    role,
-    isAuthenticated: !!user,
-    isLoading,
+      if (profile) {
+        setUser({
+          id: userId,
+          email: email,
+          name: `${profile.first_name} ${profile.last_name}`,
+          role: profile.role || 'alumni',
+          status: profile.status,
+          avatar: profile.avatar_url
+        });
+      } else {
+         // Fallback kung wala pang profile
+         setUser({ id: userId, email, name: 'User', role: 'guest' });
+      }
+    } catch (err) {
+      console.error('Profile fetch error:', err);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  const logout = async () => {
+    await supabase.auth.signOut();
+    setUser(null);
+    localStorage.clear();
+    // Optional: Force reload to clear any cached states
+    // window.location.href = '/login'; 
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, isAuthenticated: !!user, isLoading, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
 };

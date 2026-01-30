@@ -2,37 +2,47 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../services/supabaseClient';
 import { 
-  BookOpen, GraduationCap, Users,
-  UserCheck, ShieldCheck, LogOut, RefreshCw, X, Check, Lock, AlertCircle 
+  BookOpen, GraduationCap, UserCheck, Check, Lock, Eye, EyeOff, LogOut,
+  CheckCircle2, AlertTriangle, X, Shield // Added Shield for Privacy Modal
 } from 'lucide-react';
 
 const Onboarding: React.FC = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState<any>(null);
+  const [isGoogleUser, setIsGoogleUser] = useState(false);
 
-  // Checkbox State
+  // Password States
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  // Checkbox & Modal State
   const [agreedToPrivacy, setAgreedToPrivacy] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false); // NEW: Modal State
+  
+  // Toast State
+  const [toast, setToast] = useState<{ show: boolean; type: 'success' | 'error' | 'warning'; title: string; message: string } | null>(null);
 
-  // Preview Name State
-  const [previewName, setPreviewName] = useState('');
+  const showToast = (type: 'success' | 'error' | 'warning', title: string, message: string) => {
+    setToast({ show: true, type, title, message });
+    setTimeout(() => setToast(null), 4000);
+  };
 
   // Form Data
   const [formData, setFormData] = useState({
+    firstName: '',
+    middleName: '',
+    lastName: '',
+    suffix: '',
     course: '',
     batchYear: '',
     studentId: '',
     adviserName: '',
     section: '',
-    isNameCorrect: true, 
-    officialFirstName: '',
-    officialMiddleName: '',
-    officialLastName: '',
-    officialSuffix: '' 
   });
 
-  // Check Session
+  // 1. Check Session & Load User Data
   useEffect(() => {
     const getUser = async () => {
       const { data: { user } } = await supabase.auth.getUser();
@@ -41,15 +51,16 @@ const Onboarding: React.FC = () => {
       } else {
         setUser(user);
         
-        // Initial setup
-        const fullName = user.user_metadata.full_name || '';
-        setPreviewName(fullName);
+        const provider = user.app_metadata.provider;
+        setIsGoogleUser(provider === 'google');
 
+        const fullName = user.user_metadata.full_name || '';
         const nameParts = fullName.split(' ');
+        
         setFormData(prev => ({
           ...prev,
-          officialFirstName: nameParts[0] || '',
-          officialLastName: nameParts.slice(1).join(' ') || ''
+          firstName: nameParts[0] || '',
+          lastName: nameParts.slice(1).join(' ') || '',
         }));
       }
     };
@@ -57,60 +68,76 @@ const Onboarding: React.FC = () => {
   }, [navigate]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
-    
-    // Strict Input Validation
-    if (['officialFirstName', 'officialMiddleName', 'officialLastName', 'officialSuffix', 'adviserName'].includes(name)) {
-      if (value !== '' && !/^[a-zA-Z\s.-]*$/.test(value)) return; 
-    }
-    if (['studentId', 'section'].includes(name)) {
-      if (value !== '' && !/^[0-9-]*$/.test(value)) return; 
-    }
-    setFormData({ ...formData, [name]: value });
+    setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleUpdatePreview = () => {
-    const { officialFirstName, officialMiddleName, officialLastName, officialSuffix } = formData;
-    const constructedName = `${officialFirstName} ${officialMiddleName} ${officialLastName} ${officialSuffix}`.replace(/\s+/g, ' ').trim();
-    setPreviewName(constructedName);
-  };
-
-  const handleCancelEdit = () => {
-    setFormData(prev => ({ ...prev, isNameCorrect: true }));
-    setPreviewName(user.user_metadata.full_name || ''); 
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    navigate('/'); 
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg('');
     
-    // 1. Validation for Privacy Act
+    // --- VALIDATION ---
+    if (!formData.course) {
+        showToast('error', 'Missing Field', 'Please select your Course.');
+        return;
+    }
+    if (!formData.batchYear) {
+        showToast('error', 'Missing Field', 'Please select your Year Graduated.');
+        return;
+    }
+    if (!formData.adviserName || !formData.section) {
+        showToast('error', 'Verification Missing', 'Adviser and Section are required for verification.');
+        return;
+    }
     if (!agreedToPrivacy) {
-        setErrorMsg('You must agree to the Data Privacy Act to proceed.');
+        showToast('warning', 'Privacy Policy', 'You must agree to the Data Privacy Act.');
         return;
     }
 
+    if (isGoogleUser) {
+      if (!newPassword) {
+        showToast('error', 'Password Required', 'Please create a password for manual login.');
+        return;
+      }
+      if (newPassword.length < 6) {
+        showToast('error', 'Weak Password', 'Password must be at least 6 characters.');
+        return;
+      }
+      if (newPassword !== confirmNewPassword) {
+        showToast('error', 'Mismatch', 'Passwords do not match.');
+        return;
+      }
+    }
+
     setLoading(true);
-    if (!user) return;
 
     try {
+      // 1. UPDATE PASSWORD (If Google User)
+      if (isGoogleUser && newPassword) {
+        const { error: passError } = await supabase.auth.updateUser({ password: newPassword });
+        if (passError) throw passError;
+      }
+
+      // 2. SAVE PROFILE
       const combinedVerification = `Adviser: ${formData.adviserName} | Section: ${formData.section}`;
 
       const profileData = {
-        first_name: formData.isNameCorrect ? (user.user_metadata.full_name?.split(' ')[0] || formData.officialFirstName) : formData.officialFirstName,
-        last_name: formData.isNameCorrect ? (user.user_metadata.full_name?.split(' ').slice(1).join(' ') || formData.officialLastName) : formData.officialLastName,
-        middle_name: formData.officialMiddleName || null,
-        suffix: formData.officialSuffix || null,
+        first_name: formData.firstName,
+        last_name: formData.lastName,
+        middle_name: formData.middleName || null,
+        suffix: formData.suffix || null,
         batch_year: formData.batchYear,
         course: formData.course,
-        student_id: formData.studentId || null,
+        student_id: formData.studentId ? parseInt(formData.studentId) : null,
         verification_answer: combinedVerification, 
         role: 'alumni',
-        status: 'pending_approval', // Ensure status is set to pending
+        status: 'pending_approval',
         updated_at: new Date()
       };
 
-      // 2. Perform Update (Not Upsert, because trigger created the row)
       const { error } = await supabase
         .from('profiles')
         .update(profileData)
@@ -118,176 +145,85 @@ const Onboarding: React.FC = () => {
 
       if (error) throw error;
       
-      // 3. Success Redirect
-      console.log("Success! Redirecting to pending approval...");
-      navigate('/pending-approval');
+      showToast('success', 'Profile Completed', 'Redirecting to status page...');
+      
+      setTimeout(() => {
+          navigate('/pending-approval');
+      }, 1500);
 
     } catch (error: any) {
       console.error("Onboarding Error:", error);
-      setErrorMsg("Error saving profile: " + error.message);
+      showToast('error', 'System Error', error.message);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleLogout = async () => {
-    // Explicitly sign out and force redirect
-    await supabase.auth.signOut();
-    navigate('/login', { replace: true });
-  };
-
   if (!user) return null; 
 
-  const userImage = user.user_metadata.avatar_url || `https://ui-avatars.com/api/?name=${user.email}&background=0D8ABC&color=fff`;
-
   return (
-    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 font-sans">
+    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 font-sans relative overflow-hidden">
       
-      <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col relative">
+      {/* Toast Notification */}
+      {toast && toast.show && (
+        <div className={`fixed top-6 right-6 z-50 flex items-start gap-3 px-4 py-3 rounded-xl shadow-2xl border animate-in slide-in-from-right duration-300 max-w-sm w-full bg-white ${
+          toast.type === 'success' ? 'border-green-500' : 
+          toast.type === 'warning' ? 'border-yellow-500' : 
+          'border-red-500'
+        }`}>
+          <div className={`mt-0.5 ${toast.type === 'success' ? 'text-green-600' : toast.type === 'warning' ? 'text-yellow-600' : 'text-red-600'}`}>
+            {toast.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : toast.type === 'warning' ? <AlertTriangle className="w-5 h-5" /> : <X className="w-5 h-5" />}
+          </div>
+          <div>
+            <h4 className={`text-sm font-bold ${toast.type === 'success' ? 'text-green-800' : toast.type === 'warning' ? 'text-yellow-800' : 'text-red-800'}`}>{toast.title}</h4>
+            <p className="text-xs text-gray-600 mt-1">{toast.message}</p>
+          </div>
+        </div>
+      )}
+
+      <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col relative z-10">
         
-        {/* --- BLUE HEADER --- */}
-        <div className="relative h-44 bg-gradient-to-r from-blue-900 to-blue-800 overflow-hidden">
-           <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full -translate-y-32 translate-x-16 blur-2xl" />
-           
-           {/* Top Row: Logo & Logout (FIXED Z-INDEX & TYPE) */}
-           <div className="relative z-20 flex justify-between items-start p-6">
-             <div className="flex items-center gap-2 text-white/90">
-                <img src="/images/Linker College Of The Philippines.png" alt="Logo" className="w-8 h-8 object-contain" />
-                <span className="font-bold tracking-wide text-xs uppercase opacity-90">LCP Alumni</span>
-             </div>
-             
-             {/* Logout Button Fixed */}
-             <button 
-                type="button"
-                onClick={handleLogout} 
-                className="text-white/70 hover:text-white flex items-center gap-1.5 text-xs transition-colors hover:bg-white/10 px-3 py-1.5 rounded-full cursor-pointer"
-             >
-               <LogOut className="w-3.5 h-3.5" /> Sign Out
-             </button>
-           </div>
+        {/* Header */}
+        <div className="bg-gradient-to-r from-blue-900 to-blue-800 p-6 flex justify-between items-center text-white">
+          <div className="flex items-center gap-2">
+             <img src="/images/Linker College Of The Philippines.png" alt="Logo" className="w-8 h-8" />
+             <span className="font-bold text-sm tracking-wide">Finalize Profile</span>
+          </div>
+          <button onClick={handleLogout} className="flex items-center gap-1 text-xs hover:text-blue-200">
+             <LogOut className="w-4 h-4" /> Sign Out
+          </button>
         </div>
 
-        {/* --- PROFILE SECTION --- */}
-        <div className="relative px-8 flex items-end gap-5 -mt-16 mb-8 pointer-events-none">
-           <div className="w-28 h-28 rounded-full border-[5px] border-white shadow-xl overflow-hidden bg-white z-10 flex-shrink-0">
-              <img src={userImage} alt="User" className="w-full h-full object-cover" />
-           </div>
-
-           <div className="pb-1 z-10 flex-1 flex flex-col justify-end h-28 min-w-0">
-             <h1 className="text-2xl font-bold text-gray-900 leading-tight truncate">
-               Hi, {user.user_metadata.full_name?.split(' ')[0]}!
-             </h1>
-             <p className="text-gray-500 text-sm mt-0.5 truncate">Please finalize your alumni details.</p>
-           </div>
-        </div>
-
-        {/* --- FORM BODY --- */}
-        <div className="px-8 pb-4">
-          
-          {errorMsg && (
-              <div className="mb-6 p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-red-600 text-sm">
-                  <AlertCircle className="w-4 h-4" /> {errorMsg}
-              </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-8">
+        <div className="p-8">
+          <form onSubmit={handleSubmit} className="space-y-6">
             
-            {/* 1. Name Verification Card */}
-            <div className={`border rounded-xl p-6 shadow-sm relative overflow-hidden transition-all duration-300 ${!formData.isNameCorrect ? 'border-blue-300 bg-blue-50/30' : 'border-gray-200 bg-white'}`}>
-               <div className="flex items-start gap-3 mb-5">
-                 <div className="bg-blue-50 p-2 rounded-lg text-blue-600">
-                    <UserCheck className="w-5 h-5" />
-                 </div>
-                 <div>
-                   <h3 className="text-sm font-bold text-gray-900">Name Verification</h3>
-                   <p className="text-xs text-gray-500 mt-1">Does this name match your school records?</p>
-                 </div>
+            {/* 1. NAME FIELDS */}
+            <div className="grid grid-cols-2 gap-4">
+               <div>
+                  <label className="text-xs font-bold text-gray-500 uppercase">First Name</label>
+                  <input type="text" name="firstName" value={formData.firstName} onChange={handleChange} className="w-full p-3 border rounded-lg" required />
                </div>
-
-               {/* PREVIEW CARD */}
-               <div className="flex items-center gap-4 p-4 rounded-xl border bg-white border-gray-200 shadow-sm mb-6">
-                  <img src={userImage} className="w-10 h-10 rounded-full border border-gray-100" alt="Profile" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Profile Name Preview</p>
-                    <p className="font-bold text-gray-800 truncate text-lg">{previewName}</p>
-                  </div>
-                  <div className="text-blue-600"><ShieldCheck className="w-5 h-5" /></div>
+               <div>
+                  <label className="text-xs font-bold text-gray-500 uppercase">Last Name</label>
+                  <input type="text" name="lastName" value={formData.lastName} onChange={handleChange} className="w-full p-3 border rounded-lg" required />
                </div>
-
-               {/* Radio Options */}
-               {formData.isNameCorrect ? (
-                 <div className="flex gap-6 pl-1 animate-in fade-in">
-                    <label className="flex items-center gap-2 text-sm cursor-pointer group">
-                      <input 
-                        type="radio" 
-                        name="isNameCorrect" 
-                        checked={formData.isNameCorrect} 
-                        onChange={() => setFormData({...formData, isNameCorrect: true})}
-                        className="text-blue-600 focus:ring-blue-500"
-                      />
-                      <span className="font-medium text-gray-700">Yes, it matches</span>
-                    </label>
-
-                    <label className="flex items-center gap-2 text-sm cursor-pointer group">
-                      <input 
-                        type="radio" 
-                        name="isNameCorrect" 
-                        checked={!formData.isNameCorrect} 
-                        onChange={() => setFormData({...formData, isNameCorrect: false})}
-                        className="text-blue-600 focus:ring-blue-500"
-                      />
-                      <span className="font-medium text-gray-700 group-hover:text-blue-600">No, I'll edit it</span>
-                    </label>
-                 </div>
-               ) : (
-                 /* EDIT MODE AREA */
-                 <div className="animate-in slide-in-from-top-2 duration-300">
-                    <div className="grid grid-cols-2 gap-4 mb-4">
-                       <div className="space-y-1">
-                         <span className="text-[10px] uppercase font-bold text-gray-400 pl-1">First Name</span>
-                         <input type="text" name="officialFirstName" value={formData.officialFirstName} onChange={handleChange} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" required />
-                       </div>
-                       <div className="space-y-1">
-                         <span className="text-[10px] uppercase font-bold text-gray-400 pl-1">Middle Name</span>
-                         <input type="text" name="officialMiddleName" value={formData.officialMiddleName} onChange={handleChange} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
-                       </div>
-                       <div className="space-y-1">
-                         <span className="text-[10px] uppercase font-bold text-gray-400 pl-1">Last Name</span>
-                         <input type="text" name="officialLastName" value={formData.officialLastName} onChange={handleChange} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" required />
-                       </div>
-                       <div className="space-y-1">
-                         <span className="text-[10px] uppercase font-bold text-gray-400 pl-1">Suffix</span>
-                         <input type="text" name="officialSuffix" value={formData.officialSuffix} onChange={handleChange} className="w-full p-2.5 bg-white border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="e.g. Jr" />
-                       </div>
-                    </div>
-
-                    <div className="flex gap-3">
-                      <button 
-                        type="button" 
-                        onClick={handleUpdatePreview}
-                        className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" /> Update Preview
-                      </button>
-                      <button 
-                        type="button" 
-                        onClick={handleCancelEdit}
-                        className="flex items-center gap-2 bg-gray-100 text-gray-600 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-gray-200 transition-colors"
-                      >
-                        <X className="w-3.5 h-3.5" /> Cancel
-                      </button>
-                    </div>
-                 </div>
-               )}
+               <div>
+                  <label className="text-xs font-bold text-gray-500 uppercase">Middle Name</label>
+                  <input type="text" name="middleName" value={formData.middleName} onChange={handleChange} className="w-full p-3 border rounded-lg" placeholder="Optional" />
+               </div>
+               <div>
+                  <label className="text-xs font-bold text-gray-500 uppercase">Suffix</label>
+                  <input type="text" name="suffix" value={formData.suffix} onChange={handleChange} className="w-full p-3 border rounded-lg" placeholder="e.g. Jr" />
+               </div>
             </div>
 
-            {/* 2. Academic Info */}
-            <div className="grid md:grid-cols-2 gap-5">
-               <div className="space-y-2">
-                 <label className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-2">
+            {/* 2. ACADEMIC INFO */}
+            <div className="grid md:grid-cols-2 gap-4">
+               <div>
+                 <label className="text-xs font-bold text-gray-500 uppercase flex items-center gap-2">
                    <GraduationCap className="w-4 h-4" /> Course <span className="text-red-500">*</span>
                  </label>
-                 <select name="course" value={formData.course} onChange={handleChange} required className="w-full p-3 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-blue-600 bg-white">
+                 <select name="course" value={formData.course} onChange={handleChange} required className="w-full p-3 border rounded-lg bg-white">
                     <option value="">Select Course</option>
                     <option value="BSIT">BS Information Technology</option>
                     <option value="BSCS">BS Computer Science</option>
@@ -296,11 +232,11 @@ const Onboarding: React.FC = () => {
                  </select>
                </div>
 
-               <div className="space-y-2">
-                 <label className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-2">
+               <div>
+                 <label className="text-xs font-bold text-gray-500 uppercase flex items-center gap-2">
                    <BookOpen className="w-4 h-4" /> Year Graduated <span className="text-red-500">*</span>
                  </label>
-                  <select name="batchYear" value={formData.batchYear} onChange={handleChange} required className="w-full p-3 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-blue-600 bg-white">
+                  <select name="batchYear" value={formData.batchYear} onChange={handleChange} required className="w-full p-3 border rounded-lg bg-white">
                       <option value="">Select Year</option>
                       {Array.from({length: 30}, (_, i) => (
                         <option key={i} value={2025 - i}>{2025 - i}</option>
@@ -309,64 +245,132 @@ const Onboarding: React.FC = () => {
                </div>
             </div>
 
-            {/* 3. Challenge Question */}
-            <div className="space-y-3">
-              <label className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-2">
-                <Users className="w-4 h-4" /> Security Check <span className="text-red-500">*</span>
-              </label>
-              
-              <div className="grid md:grid-cols-2 gap-4">
-                 <div className="relative">
-                    <input type="text" name="adviserName" placeholder="Thesis Adviser Name" value={formData.adviserName} onChange={handleChange} required className="w-full p-3 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-blue-600" />
-                    <p className="text-[10px] text-gray-400 absolute -bottom-5 left-1">Ex: Sir Pontillas (Letters only)</p>
-                 </div>
-                 <div className="relative">
-                    <input type="text" name="section" placeholder="Section Number" value={formData.section} onChange={handleChange} required className="w-full p-3 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-blue-600" />
-                    <p className="text-[10px] text-gray-400 absolute -bottom-5 left-1">Ex: 4101 (Numbers only)</p>
-                 </div>
-              </div>
-            </div>
-
-            {/* 4. DATA PRIVACY CHECKBOX (NEW) */}
-            <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-               <div className="flex items-start gap-3">
-                 <input 
-                    type="checkbox" 
-                    id="dpaCheck"
-                    checked={agreedToPrivacy}
-                    onChange={(e) => setAgreedToPrivacy(e.target.checked)}
-                    className="mt-1 w-5 h-5 text-blue-600 rounded border-gray-300 focus:ring-blue-500 cursor-pointer"
-                 />
-                 <label htmlFor="dpaCheck" className="text-sm text-gray-600 leading-relaxed cursor-pointer select-none">
-                    I agree to the collection and processing of my personal data in compliance with the 
-                    <strong className="text-gray-800"> Data Privacy Act of 2012 (RA 10173)</strong> for alumni verification and school record purposes only.
-                 </label>
+            {/* 3. VERIFICATION */}
+            <div>
+               <label className="text-xs font-bold text-gray-500 uppercase flex items-center gap-2 mb-2">
+                 <UserCheck className="w-4 h-4" /> Verification Details <span className="text-red-500">*</span>
+               </label>
+               <div className="grid grid-cols-2 gap-4">
+                 <input type="text" name="adviserName" placeholder="Thesis Adviser" value={formData.adviserName} onChange={handleChange} required className="w-full p-3 border rounded-lg" />
+                 <input type="text" name="section" placeholder="Section (e.g. 4101)" value={formData.section} onChange={handleChange} required className="w-full p-3 border rounded-lg" />
+               </div>
+               <div className="mt-2">
+                 <input type="number" name="studentId" placeholder="Student ID (Optional)" value={formData.studentId} onChange={handleChange} className="w-full p-3 border rounded-lg" />
                </div>
             </div>
 
-            {/* Submit Button */}
-            <div className="pt-2">
-              <button 
-                type="submit" 
-                disabled={loading}
-                className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-blue-700 to-blue-900 text-white py-4 rounded-xl font-bold shadow-lg hover:shadow-blue-900/30 hover:-translate-y-0.5 transition-all disabled:opacity-70 disabled:cursor-not-allowed"
-              >
-                {loading ? 'Submitting...' : 'Complete Profile'} <Check className="w-5 h-5" />
-              </button>
+            {/* 4. SET PASSWORD (ONLY FOR GOOGLE USERS) */}
+            {isGoogleUser && (
+              <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                <h3 className="text-sm font-bold text-blue-900 mb-2 flex items-center gap-2">
+                  <Lock className="w-4 h-4" /> Create Login Password
+                </h3>
+                <p className="text-xs text-blue-700 mb-3">
+                  Create a password so you can perform manual login in the future if needed.
+                </p>
+                <div className="grid md:grid-cols-2 gap-4">
+                   <div className="relative">
+                     <input 
+                       type={showPassword ? "text" : "password"} 
+                       placeholder="New Password" 
+                       value={newPassword}
+                       onChange={(e) => setNewPassword(e.target.value)}
+                       className="w-full p-3 border rounded-lg bg-white"
+                     />
+                   </div>
+                   <div className="relative">
+                     <input 
+                       type={showPassword ? "text" : "password"} 
+                       placeholder="Confirm Password" 
+                       value={confirmNewPassword}
+                       onChange={(e) => setConfirmNewPassword(e.target.value)}
+                       className="w-full p-3 border rounded-lg bg-white"
+                     />
+                     <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-3.5 text-gray-400">
+                       {showPassword ? <EyeOff className="w-4 h-4"/> : <Eye className="w-4 h-4"/>}
+                     </button>
+                   </div>
+                </div>
+              </div>
+            )}
+
+            {/* 5. PRIVACY SECTION WITH MODAL TRIGGER */}
+            <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg border">
+               <input 
+                  type="checkbox" 
+                  id="dpaCheck"
+                  checked={agreedToPrivacy}
+                  onChange={(e) => setAgreedToPrivacy(e.target.checked)}
+                  className="mt-1 w-5 h-5 text-blue-600 rounded cursor-pointer"
+               />
+               <label htmlFor="dpaCheck" className="text-xs text-gray-600 select-none">
+                  I agree to the collection of my data in compliance with the{' '}
+                  <button 
+                    type="button" 
+                    onClick={() => setShowPrivacyModal(true)} 
+                    className="text-blue-600 font-bold hover:underline"
+                  >
+                    Data Privacy Act
+                  </button>.
+               </label>
             </div>
+
+            <button 
+              type="submit" 
+              disabled={loading}
+              className="w-full bg-blue-900 text-white py-4 rounded-xl font-bold hover:bg-blue-800 transition-all flex items-center justify-center gap-2 shadow-lg hover:shadow-blue-500/25 transform hover:-translate-y-0.5"
+            >
+              {loading ? <><CheckCircle2 className="w-5 h-5 animate-spin"/> Saving...</> : <><Check className="w-5 h-5" /> Complete Registration</>}
+            </button>
             
           </form>
         </div>
-
-        {/* --- FOOTER --- */}
-        <div className="bg-slate-50 border-t border-slate-200 p-6 text-center">
-           <div className="flex items-center justify-center gap-2 text-gray-400 mb-2">
-              <Lock className="w-3 h-3" />
-              <span className="text-[10px] font-bold uppercase tracking-widest">Secure Connection</span>
-           </div>
-        </div>
-
       </div>
+
+      {/* --- DATA PRIVACY MODAL (SAME AS REGISTER.TSX) --- */}
+      {showPrivacyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col">
+            <div className="p-6 border-b border-gray-100 flex justify-between items-center">
+              <div className="flex items-center gap-2 text-blue-900">
+                <Shield className="w-6 h-6" />
+                <h3 className="text-xl font-bold">Data Privacy Act</h3>
+              </div>
+              <button onClick={() => setShowPrivacyModal(false)} className="text-gray-400 hover:text-gray-600 transition-colors">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+            
+            <div className="p-6 overflow-y-auto text-sm text-gray-600 leading-relaxed space-y-4">
+              <p>
+                <strong>Republic Act No. 10173</strong>, also known as the Data Privacy Act of 2012, protects individuals from unauthorized processing of personal information.
+              </p>
+              <p>
+                By submitting this form, you consent to the collection, generation, use, processing, storage, and retention of your personal data by <strong>Linker College of the Philippines</strong> for the purpose of:
+              </p>
+              <ul className="list-disc pl-5 space-y-1">
+                <li>Alumni record verification and validation.</li>
+                <li>Communication regarding alumni events and career opportunities.</li>
+                <li>Statistical analysis and tracer studies.</li>
+              </ul>
+            </div>
+
+            <div className="p-6 border-t border-gray-100 bg-gray-50 rounded-b-2xl">
+              <button 
+                type="button"
+                onClick={() => {
+                  setAgreedToPrivacy(true);
+                  setShowPrivacyModal(false);
+                }}
+                className="w-full bg-blue-900 text-white py-3 rounded-xl font-semibold hover:bg-blue-800 transition-colors"
+              >
+                I Understand & Agree
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 };
