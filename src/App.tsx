@@ -14,6 +14,10 @@ import {
 // USE THE REAL AUTH CONTEXT
 import { AuthProvider, useAuth } from './context/AuthContext';
 
+// toast
+
+import { ToastProvider } from './context/ToastContext'; // <-- Import ToastProvider
+
 // --- PUBLIC PAGES ---
 import LandingPage from './pages/LandingPage';
 import Login from './pages/Login'; // Unified Login Page
@@ -50,6 +54,8 @@ import AdminPageLayout from './components/admin/AdminPageLayout';
 import AlumniLayout from './layouts/AlumniLayout';
 import AlumniEvents from './components/alumni/AlumniEvents';
 import AlumniJobs from './components/alumni/AlumniJobs';
+import PublicDonationPage from './pages/PublicDonationPage';
+import DonationCollections from './pages/admin/DonationCollections';
 
 
 // --- PROTECTED ROUTE (Role Checker) ---
@@ -109,6 +115,7 @@ function AppRoutes() {
       <Route path="/pending-approval" element={<PendingApproval />} />
       <Route path="/onboarding" element={<Onboarding />} />
       <Route path="/signup-options" element={<SignUpOptions />} />
+         <Route path="donate" element={<PublicDonationPage />} />
 
 
       {/* =========================================================
@@ -187,6 +194,7 @@ function AppRoutes() {
         } />
         <Route path="reports" element={<ReportGenerator />} />
 <Route path="train-ai" element={<TrainAI />} />
+<Route path="collections" element={<DonationCollections />} />
 
         
 
@@ -224,7 +232,7 @@ function AppRoutes() {
         <Route path="profile" element={<ModulePlaceholder title="My Profile" module="Alumni" />} />
         <Route path="jobs" element={<ModulePlaceholder title="Job Opportunities" module="Alumni" />} />
         <Route path="events" element={<ModulePlaceholder title="Upcoming Events" module="Alumni" />} />
-        <Route path="donate" element={<DonationPortal />} />
+     
         <Route path="*" element={<Navigate to="/alumni/dashboard" replace />} />
 
 
@@ -247,9 +255,11 @@ function AppRoutes() {
 function App() {
   return (
     <Router>
+    <ToastProvider>
       <AuthProvider>
         <AppRoutes />
       </AuthProvider>
+      </ToastProvider>
     </Router>
   );
 }

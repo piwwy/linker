@@ -83,6 +83,7 @@ const AdminSidebar: React.FC = () => {
       icon: Heart,
       subItems: [
         { name: "Donations", path: "/admin/donations", icon: DollarSign },
+        { name: "Financial Collections", path: "/admin/collections", icon: DollarSign },
       ],
     },
     {
@@ -251,6 +252,7 @@ const AdminSidebar: React.FC = () => {
           )}
 
           <div 
+          
             className={`flex items-center ${collapsed ? "justify-center" : "gap-3"} p-2 rounded-xl hover:bg-white hover:shadow-sm cursor-pointer transition-all`}
             onClick={() => !collapsed && setShowUserMenu(!showUserMenu)}
           >
@@ -278,8 +280,11 @@ const AdminSidebar: React.FC = () => {
       {/* --- LOGOUT MODAL --- */}
       {showLogoutModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in">
+         
            <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden">
               <div className="p-6 text-center">
+               
+                
                  <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
                     <AlertTriangle className="w-8 h-8 text-red-600" />
                  </div>

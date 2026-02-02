@@ -118,7 +118,7 @@ const DonationSection: React.FC = () => {
                     <div className="flex justify-between items-center pt-4">
                       <span className="text-[10px] text-gray-400 uppercase tracking-widest">Goal: ₱{campaign.targetAmount.toLocaleString()}</span>
                       <Link 
-                        to="/register" 
+                        to="/donate" 
                         className="inline-flex items-center gap-2 text-emerald-400 font-bold text-sm hover:gap-3 transition-all"
                       >
                         Donate Now <ArrowRight className="w-4 h-4" />
