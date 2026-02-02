@@ -2,14 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '../services/supabaseClient';
 import { useToast } from '../context/ToastContext'; // 1. IMPORT TOAST
 import { ChevronRight } from 'lucide-react'; // Para sa stepper
+import Confetti from 'react-confetti';
+import { useWindowSize } from 'react-use';
 import { Link } from 'react-router-dom';
 import { 
-  Heart, ArrowLeft, CheckCircle, Loader2, User, 
-  CreditCard, Smartphone, QrCode, Download, Copy, Image as ImageIcon 
+  Heart, ArrowLeft, CheckCircle, Loader2, 
+  CreditCard, Smartphone, Download, Image as ImageIcon 
 } from 'lucide-react';
 
 const PublicDonationPage = () => {
   const { showToast } = useToast(); // 2. USE TOAST HOOK
+  const { width, height } = useWindowSize();
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [selectedCampaign, setSelectedCampaign] = useState<any>(null);
   const [form, setForm] = useState({ 
@@ -131,46 +134,53 @@ const PublicDonationPage = () => {
     }
   };
 
-  if (step === 3) {
-    return (
-      <div className="fixed inset-0 bg-green-600 z-50 flex items-center justify-center p-4 animate-in fade-in duration-500">
-        <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl p-8 text-center relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-500 via-green-500 to-yellow-500"></div>
-          <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6 animate-bounce">
-            <CheckCircle className="w-10 h-10 text-green-600" />
-          </div>
-          <h2 className="text-3xl font-bold text-gray-900 mb-2">Payment Successful!</h2>
-          <p className="text-gray-500 mb-6">Thank you for supporting <strong>{selectedCampaign.title}</strong>.</p>
-          <div className="bg-gray-50 border border-gray-200 rounded-xl p-6 mb-6 text-left relative border-dashed">
-             <div className="flex justify-between mb-2">
-                <span className="text-xs text-gray-400 uppercase">Amount Paid</span>
-                <span className="font-bold text-xl text-green-600">₱{Number(form.amount).toLocaleString()}</span>
-             </div>
-             <div className="flex justify-between mb-2">
-                <span className="text-xs text-gray-400 uppercase">Reference No.</span>
-                <span className="font-bold text-gray-800 text-sm font-mono tracking-wider">{refNumber}</span>
-             </div>
-             <div className="flex justify-between">
-                <span className="text-xs text-gray-400 uppercase">Date</span>
-                <span className="text-gray-600 text-sm">{new Date().toLocaleDateString()}</span>
-             </div>
-          </div>
-          <div className="flex gap-3">
-             <button onClick={() => window.print()} className="flex-1 flex items-center justify-center gap-2 py-3 border border-gray-300 rounded-xl font-bold text-gray-600 hover:bg-gray-50">
-                <Download className="w-4 h-4"/> Receipt
-             </button>
-             <button onClick={() => window.location.reload()} className="flex-1 py-3 bg-green-600 text-white rounded-xl font-bold hover:bg-green-700 shadow-lg shadow-green-200">
-                Done
-             </button>
-             
-          </div>
-          
-        </div>
-        
-      </div>
+ if (step === 3) {
+  return (
+    <div className="fixed inset-0 bg-green-600 z-50 flex items-center justify-center p-4 animate-in fade-in duration-500 overflow-hidden">
+      {/* Confetti should be inside the return, properly placed */}
+      <Confetti width={width} height={height} recycle={false} numberOfPieces={500} gravity={0.2} />
       
-    );
-  }
+      <div id="receipt-content" className="bg-white w-full max-w-md rounded-3xl shadow-2xl p-8 text-center relative overflow-hidden z-10">
+        <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-500 via-green-500 to-yellow-500"></div>
+        <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6 animate-bounce">
+          <CheckCircle className="w-10 h-10 text-green-600" />
+        </div>
+        <h2 className="text-3xl font-bold text-gray-900 mb-2">Payment Successful!</h2>
+        <p className="text-gray-500 mb-6 text-sm">Thank you for supporting <strong>{selectedCampaign?.title}</strong>.</p>
+        
+        {/* Receipt Details maintained... */}
+        <div className="bg-gray-50 border border-gray-200 rounded-xl p-6 mb-6 text-left relative border-dashed">
+           <div className="flex justify-between mb-2">
+              <span className="text-xs text-gray-400 uppercase font-bold">Amount Paid</span>
+              <span className="font-bold text-xl text-green-600">₱{Number(form.amount).toLocaleString()}</span>
+           </div>
+           <div className="flex justify-between mb-2">
+              <span className="text-xs text-gray-400 uppercase font-bold">Reference No.</span>
+              <span className="font-bold text-gray-800 text-sm font-mono tracking-wider">{refNumber}</span>
+           </div>
+           <div className="flex justify-between">
+              <span className="text-xs text-gray-400 uppercase font-bold">Date</span>
+              <span className="text-gray-600 text-sm">{new Date().toLocaleDateString()}</span>
+           </div>
+        </div>
+
+        <div className="flex flex-col gap-3 print:hidden">
+           <div className="flex gap-3">
+              <button onClick={() => window.print()} className="flex-1 flex items-center justify-center gap-2 py-3 border border-gray-300 rounded-xl font-bold text-gray-600 hover:bg-gray-50">
+                 <Download className="w-4 h-4"/> Receipt
+              </button>
+              <button onClick={() => window.location.reload()} className="flex-1 py-3 bg-green-600 text-white rounded-xl font-bold hover:bg-green-700 shadow-lg">
+                 Done
+              </button>
+           </div>
+           <button onClick={() => { setStep(1); setForm({...form, amount: '', proof_image_url: ''}); }} className="w-full py-3 border-2 border-emerald-100 text-emerald-700 font-bold rounded-xl hover:bg-emerald-50">
+              Donate Again
+           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
   return (
     <div className="min-h-screen bg-slate-900 text-white font-sans selection:bg-emerald-500 selection:text-white pb-20">
@@ -215,13 +225,22 @@ const PublicDonationPage = () => {
                 
               {campaigns.map(camp => (
                 <div key={camp.id} onClick={() => { setSelectedCampaign(camp); setStep(2); }} className="group cursor-pointer bg-white/5 border border-white/10 hover:border-emerald-500/50 hover:bg-white/10 rounded-2xl p-6 transition-all relative overflow-hidden">
-                  <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider bg-emerald-500/10 px-2 py-1 rounded">{camp.category}</span>
-                  <h3 className="text-xl font-bold mt-3 mb-2">{camp.title}</h3>
+                  <div className="h-44 bg-slate-800 relative overflow-hidden">
+      <img 
+        src={camp.image_url || 'https://via.placeholder.com/800x400?text=LCP+Giving'} 
+        className="w-full h-full object-cover opacity-60 group-hover:opacity-100 group-hover:scale-110 transition-all duration-700" 
+        alt={camp.title} 
+      />
+      <span className="absolute top-4 left-4 bg-emerald-500 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest">{camp.category}</span>
+    </div>
+     <h3 className="text-xl font-bold mt-3 mb-2">{camp.title}</h3>
+                    
                   <div className="w-full bg-white/10 rounded-full h-1.5 mt-4">
                      <div className="bg-emerald-500 h-1.5 rounded-full" style={{ width: `${(camp.current_amount / camp.target_amount) * 100}%` }}></div>
                   </div>
                   <p className="text-xs text-right mt-1 text-emerald-400">{(camp.current_amount / camp.target_amount * 100).toFixed(0)}% Funded</p>
                 </div>
+            
               ))}
             </div>
           </div>
