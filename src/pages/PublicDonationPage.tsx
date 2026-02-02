@@ -205,6 +205,7 @@ const PublicDonationPage = () => {
 
     {/* --- ADD THIS INSIDE YOUR HEADER --- */}
 <nav className="hidden md:flex items-center gap-6">
+    
   {steps.map((s, i) => (
     <React.Fragment key={s.id}>
       <div className={`flex items-center gap-2 ${step === s.id ? 'text-emerald-400' : step > s.id ? 'text-white' : 'text-gray-600'}`}>
@@ -263,6 +264,8 @@ const PublicDonationPage = () => {
 
         {step === 2 && selectedCampaign && (
           <div className="max-w-lg mx-auto bg-slate-800 border border-white/10 rounded-3xl p-8 animate-in zoom-in-95 duration-300 relative shadow-2xl">
+            
+            
             <button onClick={() => setStep(1)} className="absolute top-6 right-6 text-white/40 hover:text-white">Change</button>
             <div className="mb-6">
                <span className="text-emerald-400 text-xs font-bold uppercase tracking-wider">Donating to</span>
@@ -271,6 +274,53 @@ const PublicDonationPage = () => {
 
             {/* --- PROGRESS PREVIEW UI --- */}
             <div className="bg-slate-900/50 p-4 rounded-2xl border border-white/5 mb-6">
+            {/* HANAPIN ANG STEP 2 PAYMENT PART SA PublicDonationPage.tsx */}
+<div className="space-y-5">
+  {searchParams.get('name') && searchParams.get('email') ? (
+    /* VERSION NA MAY CAMPAIGN IMAGE */
+    <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-3xl p-5 flex items-center gap-5 animate-in fade-in zoom-in-95">
+      <div className="relative">
+        {/* Campaign Image mula sa Database */}
+        <div className="w-20 h-20 rounded-2xl overflow-hidden border-2 border-emerald-500 shadow-lg shadow-emerald-500/20 bg-slate-800">
+          <img 
+            src={selectedCampaign?.image_url || 'https://via.placeholder.com/150?text=LCP+Giving'} 
+            className="w-full h-full object-cover opacity-90" 
+            alt="Campaign Header" 
+          />
+        </div>
+        {/* Verification Check Badge */}
+        <div className="absolute -bottom-1 -right-1 bg-emerald-500 rounded-full p-1 border-2 border-slate-800">
+          <CheckCircle className="w-4 h-4 text-white" />
+        </div>
+      </div>
+      
+      <div className="flex-1">
+        <div className="flex items-center gap-2 mb-1">
+           <p className="text-[10px] font-black text-emerald-400 uppercase tracking-widest">Verified Contributor</p>
+        </div>
+        <p className="font-black text-lg text-white leading-tight">{form.name}</p>
+        <p className="text-xs text-gray-400 font-medium">{form.email}</p>
+      </div>
+    </div>
+  ) : (
+    /* REGULAR GUEST INPUTS */
+    <div className="grid grid-cols-2 gap-4">
+       <input 
+         value={form.name} 
+         onChange={e => setForm({...form, name: e.target.value})} 
+         className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 px-4 text-white focus:ring-2 focus:ring-emerald-500 outline-none text-sm" 
+         placeholder="Your Name"
+       />
+       <input 
+         type="email" 
+         value={form.email} 
+         onChange={e => setForm({...form, email: e.target.value})} 
+         className="w-full bg-slate-900 border border-white/10 rounded-xl py-3 px-4 text-white focus:ring-2 focus:ring-emerald-500 outline-none text-sm" 
+         placeholder="Email Address"
+       />
+    </div>
+  )}
+</div>
               <div className="flex justify-between text-xs mb-2">
                 <span className="text-gray-400">Campaign Impact</span>
                 <span className="text-emerald-400 font-bold">
@@ -320,6 +370,17 @@ const PublicDonationPage = () => {
                </div>
 
                {/* UPLOAD SECTION */}
+               <div className="bg-slate-900/50 rounded-xl p-4 border border-white/5 mt-4">
+                  {(form.method === 'GCash' || form.method === 'Maya') && (
+                    <div className="text-center animate-in fade-in">
+                        <p className="text-sm text-gray-400 mb-3">Scan this QR Code using your {form.method} App</p>
+                        <div className="bg-white p-3 rounded-xl inline-block mb-3">
+                           <img src={qrCodes[form.method]} alt="QR Code" className="w-32 h-32 opacity-90" />
+                        </div>
+                        <p className="text-xs text-gray-500">Account: Linker Alumni Association</p>
+                    </div>
+                  )}
+
                {(form.method === 'GCash' || form.method === 'Maya') && (
                  <div className="mt-4 animate-in fade-in duration-300">
                     <label className="block text-xs font-bold text-gray-400 mb-2">Upload Proof of Payment (Screenshot)</label>
@@ -341,16 +402,7 @@ const PublicDonationPage = () => {
                  </div>
                )}
 
-               <div className="bg-slate-900/50 rounded-xl p-4 border border-white/5 mt-4">
-                  {(form.method === 'GCash' || form.method === 'Maya') && (
-                    <div className="text-center animate-in fade-in">
-                        <p className="text-sm text-gray-400 mb-3">Scan this QR Code using your {form.method} App</p>
-                        <div className="bg-white p-3 rounded-xl inline-block mb-3">
-                           <img src={qrCodes[form.method]} alt="QR Code" className="w-32 h-32 opacity-90" />
-                        </div>
-                        <p className="text-xs text-gray-500">Account: Linker Alumni Association</p>
-                    </div>
-                  )}
+               
 
                   {form.method === 'Stripe' && (
                     <div className="space-y-3 animate-in fade-in">

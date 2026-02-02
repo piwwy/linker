@@ -247,6 +247,7 @@ function AppRoutes() {
         {/* New Alumni Navbar Links */}
         <Route path="directory" element={<AlumniDirectory />} />
         <Route path="donations" element={<AlumniDonations />} />
+        
 <Route path="jobs" element={<AlumniJobs />} /> {/* Updated */}
 <Route path="events" element={<AlumniEvents />} /> {/* Updated */}
 <Route path="forum" element={<AlumniCommunity />} />
