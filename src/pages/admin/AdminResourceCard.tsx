@@ -1,5 +1,5 @@
 import React from 'react';
-import { MoreVertical, Edit, Trash2, ExternalLink } from 'lucide-react';
+import { MoreVertical, Edit, X, ExternalLink, TrendingUp } from 'lucide-react';
 
 interface AdminResourceCardProps {
   title: string;
@@ -82,10 +82,14 @@ const AdminResourceCard: React.FC<AdminResourceCardProps> = ({
               </button>
             )}
             {onDelete && (
-              <button onClick={onDelete} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 rounded-lg text-left">
-                <Trash2 className="w-3 h-3" /> Delete
-              </button>
-            )}
+  <button onClick={onDelete} className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg text-left ${status === 'archived' ? 'text-blue-600 hover:bg-blue-50' : 'text-red-600 hover:bg-red-50'}`}>
+    {status === 'archived' ? (
+      <><TrendingUp className="w-3 h-3" /> Restore</> // Label kapag archived
+    ) : (
+      <><X className="w-3 h-3" /> Archive</> // Label kapag active
+    )}
+  </button>
+)}
           </div>
         </div>
       </div>

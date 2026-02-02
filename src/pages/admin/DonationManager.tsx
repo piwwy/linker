@@ -12,12 +12,46 @@ const DonationManager = () => {
   const [donations, setDonations] = useState<any[]>([]);
   const quickAmounts = [10000, 50000, 100000]; // NEW: Quick select options
   
-const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
 const [isVerifyModalOpen, setIsVerifyModalOpen] = useState(false);
 const [verifyTarget, setVerifyTarget] = useState<{id: string, campId: string, amt: number} | null>(null);
 
+
+// 1. Magdagdag ng state para sa view mode
+const [viewMode, setViewMode] = useState<'active' | 'archived'>('active');
+
+// 2. I-implement ang Restore function para mabalik ang archived campaign
+const handleRestore = async (id: string) => {
+  const { error } = await supabase
+    .from('donation_campaigns')
+    .update({ status: 'active' })
+    .eq('id', id);
+  
+  if (!error) {
+    fetchData();
+    showToast({ title: 'Restored', message: 'Campaign is now active again.', type: 'success' });
+  }
+};
+
+
+// 1. Rename states para mas malinaw ang purpose
+const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
+const [archiveTarget, setArchiveTarget] = useState<string | null>(null);
+
+// 2. Palitan ang handleDelete ng handleArchive
+const handleArchive = async (id: string) => {
+  const { error } = await supabase
+    .from('donation_campaigns')
+    .update({ status: 'archived' }) // Binabago lang ang status, hindi binubura
+    .eq('id', id);
+  
+  if (!error) {
+    fetchData();
+    showToast({ title: 'Archived', message: 'Campaign moved to archives.', type: 'info' });
+  } else {
+    showToast({ title: 'Archive Failed', message: error.message, type: 'error' });
+  }
+};
   
   // NEW: State para sa Image Preview Modal
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -95,6 +129,7 @@ const openCreateModal = () => {
   setEditingId(campaign.id);
   setIsModalOpen(true);
 };
+
 
 
 // NEW: Handler para sa pagpili ng file
@@ -227,41 +262,34 @@ const openCreateModal = () => {
 
   // --- OTHER UTILITY FUNCTIONS ---
   const verifyDonation = async (donationId: string, campaignId: string, amount: number) => {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      await supabase.from('donations').update({ 
-        status: 'verified', 
-        verified_by: user?.id, 
-        verified_at: new Date().toISOString() 
-      }).eq('id', donationId);
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    
+    // Step 1: Update status and audit trail
+    const { error: updateErr } = await supabase.from('donations').update({ 
+      status: 'verified', 
+      verified_by: user?.id, 
+      verified_at: new Date().toISOString() 
+    }).eq('id', donationId);
 
-      const { data: campaign } = await supabase.from('donation_campaigns').select('current_amount').eq('id', campaignId).single();
-      const newTotal = (campaign?.current_amount || 0) + amount;
-      await supabase.from('donation_campaigns').update({ current_amount: newTotal }).eq('id', campaignId);
-      
-      fetchData(); 
-      showToast({ title: 'Verified', message: 'Funds successfully added to campaign.', type: 'success' });
-    } catch (err) {
-      showToast({ title: 'Error', message: 'Verification failed.', type: 'error' });
-    }
-  };
+    if (updateErr) throw updateErr;
+
+    // Step 2: Update Campaign Progress
+    const { data: campaign } = await supabase.from('donation_campaigns').select('current_amount').eq('id', campaignId).single();
+    const newTotal = (campaign?.current_amount || 0) + amount;
+    await supabase.from('donation_campaigns').update({ current_amount: newTotal }).eq('id', campaignId);
+    
+    fetchData(); 
+    showToast({ title: 'Verified', message: 'Funds successfully added to campaign.', type: 'success' });
+  } catch (err: any) {
+    showToast({ title: 'Error', message: err.message || 'Verification failed.', type: 'error' });
+  }
+};
 
   const rejectDonation = async (donationId: string) => {
     setActiveDonationId(donationId);
     setIsRejectModalOpen(true);
   };
-
-
-  const handleDelete = async (id: string) => {
-    if (confirm("Are you sure? This will remove the campaign.")) {
-      const { error } = await supabase.from('donation_campaigns').delete().eq('id', id);
-      if (!error) {
-        fetchData();
-        showToast({ title: 'Deleted', message: 'Campaign removed.', type: 'info' });
-      }
-    }
-  };
-
   return (
     <AdminPageLayout title="Donation & Campaigns" subtitle="Verify transactions and track fundraising impact" icon={TrendingUp}>
       
@@ -342,11 +370,15 @@ const openCreateModal = () => {
   Reject
 </button>
             <button 
-              onClick={() => verifyDonation(don.id, don.campaign_id, don.amount)}
-              className="bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-emerald-600 shadow-md shadow-emerald-100 transition-all hover:scale-105"
-            >
-              Verify Funds
-            </button>
+  onClick={() => {
+    // GAMITIN ANG VERIFY TARGET STATE
+    setVerifyTarget({ id: don.id, campId: don.campaign_id, amt: don.amount });
+    setIsVerifyModalOpen(true);
+  }}
+  className="bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-emerald-600 shadow-md shadow-emerald-100 transition-all hover:scale-105"
+>
+  Verify Funds
+</button>
           </div>
         </td>
       </tr>
@@ -355,28 +387,53 @@ const openCreateModal = () => {
 </table>
         </div>
       </div>
-
-      {/* 3. Campaign Grid */}
-      <h3 className="font-bold text-gray-800 mb-6 flex items-center gap-2 px-2">
-        <TrendingUp className="w-5 h-5 text-blue-500" /> Active Campaigns
-      </h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {campaigns.map(camp => {
-  const progress = Math.min((camp.current_amount / camp.target_amount) * 100, 100);
-  return (
-    <AdminResourceCard
-      key={camp.id}
-      title={camp.title}
-      image={camp.image_url} // <--- ADD THIS: Show the uploaded cover photo
-      subtitle={`Target: ₱${Number(camp.target_amount).toLocaleString()}`}
-      status={camp.status}
-      category={camp.category}
-      onEdit={() => openEditModal(camp)} 
-      onDelete={() => {
-        setDeleteTarget(camp.id); // Trigger custom delete modal
-        setIsDeleteModalOpen(true);
-      }}
+<div className="flex items-center justify-between mb-6 px-2">
+  <h3 className="font-bold text-gray-800 flex items-center gap-2">
+    <TrendingUp className="w-5 h-5 text-blue-500" /> 
+    {viewMode === 'active' ? 'Active Campaigns' : 'Archived Campaigns'}
+  </h3>
+  
+  {/* TABS PARA SA SWITCHING */}
+  <div className="flex bg-gray-100 p-1 rounded-xl">
+    <button 
+      onClick={() => setViewMode('active')}
+      className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all ${viewMode === 'active' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
     >
+      Active
+    </button>
+    <button 
+      onClick={() => setViewMode('archived')}
+      className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all ${viewMode === 'archived' ? 'bg-white text-amber-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+    >
+      Archived
+    </button>
+  </div>
+</div>
+      
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+  {campaigns
+    .filter(camp => camp.status === viewMode) // <--- PALITAN ANG 'active' NG viewMode
+    .map(camp => {
+      const progress = Math.min((camp.current_amount / camp.target_amount) * 100, 100);
+      return (
+        <AdminResourceCard
+          key={camp.id}
+          title={camp.title}
+          image={camp.image_url}
+          subtitle={`Target: ₱${Number(camp.target_amount).toLocaleString()}`}
+          status={camp.status}
+          category={camp.category}
+          onEdit={() => openEditModal(camp)} 
+          onDelete={() => { 
+            if (viewMode === 'active') {
+              setArchiveTarget(camp.id);
+              setIsArchiveModalOpen(true);
+            } else {
+              handleRestore(camp.id); // Agarang restore kapag nasa Archived view
+            }
+          }}
+        >
               <div className="mt-4 space-y-2">
                 <div className="flex justify-between text-xs font-medium">
                   <span className="text-gray-500">Collected: <span className="text-gray-800 font-bold">₱{camp.current_amount.toLocaleString()}</span></span>
@@ -560,24 +617,25 @@ const openCreateModal = () => {
   </div>
 )}
 
-{isDeleteModalOpen && (
+{/* --- CUSTOM ARCHIVE CONFIRMATION --- */}
+{isArchiveModalOpen && (
   <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-[120] animate-in fade-in">
     <div className="bg-white p-8 rounded-3xl w-full max-w-sm shadow-2xl text-center">
-      <div className="w-16 h-16 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-4">
-        <X className="w-8 h-8" />
+      <div className="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4">
+        <ExternalLink className="w-8 h-8" /> 
       </div>
-      <h3 className="text-xl font-black text-gray-900 mb-2">Delete Campaign?</h3>
-      <p className="text-sm text-gray-500 mb-6">Are you sure? This action cannot be undone and all data will be removed.</p>
+      <h3 className="text-xl font-black text-gray-900 mb-2">Archive Campaign?</h3>
+      <p className="text-sm text-gray-500 mb-6">This will hide the campaign from the public but keep all donation records safe for auditing.</p>
       <div className="flex gap-3">
-        <button onClick={() => setIsDeleteModalOpen(false)} className="flex-1 py-3 bg-gray-100 text-gray-600 font-bold rounded-xl hover:bg-gray-200">Cancel</button>
+        <button onClick={() => setIsArchiveModalOpen(false)} className="flex-1 py-3 bg-gray-100 text-gray-600 font-bold rounded-xl hover:bg-gray-200">Cancel</button>
         <button 
           onClick={() => {
-            if(deleteTarget) handleDelete(deleteTarget);
-            setIsDeleteModalOpen(false);
+            if(archiveTarget) handleArchive(archiveTarget);
+            setIsArchiveModalOpen(false);
           }} 
-          className="flex-1 py-3 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700"
+          className="flex-1 py-3 bg-amber-600 text-white font-bold rounded-xl hover:bg-amber-700 shadow-lg shadow-amber-200"
         >
-          Confirm Delete
+          Confirm Archive
         </button>
       </div>
     </div>
