@@ -162,9 +162,13 @@ const PublicDonationPage = () => {
              <button onClick={() => window.location.reload()} className="flex-1 py-3 bg-green-600 text-white rounded-xl font-bold hover:bg-green-700 shadow-lg shadow-green-200">
                 Done
              </button>
+             
           </div>
+          
         </div>
+        
       </div>
+      
     );
   }
 
@@ -185,6 +189,10 @@ const PublicDonationPage = () => {
         </span>
         <span className="text-[10px] font-black uppercase tracking-widest">{s.name}</span>
       </div>
+      <div 
+  onClick={() => i + 1 < step && setStep(i + 1)} // Pwedeng i-click ang past steps para makabalik
+  className={`flex items-center gap-2 cursor-pointer transition-all ${step === s.id ? 'text-emerald-400' : i + 1 < step ? 'text-white' : 'text-gray-600'}`}
+></div>
       {i < steps.length - 1 && <ChevronRight className="w-3 h-3 text-gray-800" />}
     </React.Fragment>
   ))}
@@ -199,10 +207,12 @@ const PublicDonationPage = () => {
 
       <main className="max-w-4xl mx-auto p-6 py-12">
         {step === 1 && (
+            
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
             <h1 className="text-3xl md:text-4xl font-bold text-center mb-4">Choose a Cause</h1>
             <p className="text-center text-blue-200/60 mb-10 max-w-xl mx-auto">Select a campaign you want to support.</p>
             <div className="grid md:grid-cols-2 gap-6">
+                
               {campaigns.map(camp => (
                 <div key={camp.id} onClick={() => { setSelectedCampaign(camp); setStep(2); }} className="group cursor-pointer bg-white/5 border border-white/10 hover:border-emerald-500/50 hover:bg-white/10 rounded-2xl p-6 transition-all relative overflow-hidden">
                   <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider bg-emerald-500/10 px-2 py-1 rounded">{camp.category}</span>

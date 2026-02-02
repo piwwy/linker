@@ -57,6 +57,7 @@ import AlumniJobs from './components/alumni/AlumniJobs';
 import PublicDonationPage from './pages/PublicDonationPage';
 import DonationCollections from './pages/admin/DonationCollections';
 
+import AuditTrail from './pages/admin/AuditTrail';
 
 // --- PROTECTED ROUTE (Role Checker) ---
 interface ProtectedRouteProps {
@@ -195,6 +196,7 @@ function AppRoutes() {
         <Route path="reports" element={<ReportGenerator />} />
 <Route path="train-ai" element={<TrainAI />} />
 <Route path="collections" element={<DonationCollections />} />
+<Route path="audit-trail" element={<AuditTrail />} />
 
         
 

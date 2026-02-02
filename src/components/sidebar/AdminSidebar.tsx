@@ -92,6 +92,7 @@ const AdminSidebar: React.FC = () => {
       subItems: [
         { name: "Generator", path: "/admin/reports", icon: FileText },
         { name: "Train AI", path: "/admin/train-ai", icon: Bot },
+        { name: "Audit Trail", path: "/admin/audit-trail", icon: ClipboardCheck },
       ],
     },
   ];

@@ -26,44 +26,82 @@ const [rejectionReason, setRejectionReason] = useState('');
 const [activeDonationId, setActiveDonationId] = useState<string | null>(null);
   
   const [formData, setFormData] = useState({ 
-    title: '', 
-    target_amount: '', 
-    category: 'Scholarship',
-    description: ''
-  });
+  title: '', 
+  target_amount: '', 
+  category: 'Scholarship',
+  description: '',
+  image_url: '' // <--- IDAGDAG MO ITONG LINE NA ITO PARA MAWALA ANG RED LINE
+});
+
+// NEW: State para sa in-upload na file ng campaign cover
+  const [campaignFile, setCampaignFile] = useState<File | null>(null);
+  // NEW: Local preview URL bago i-upload
+  const [filePreview, setFilePreview] = useState<string | null>(null);
+
+  // NEW: Quick Select Amounts options
+  const quickAmounts = [10000, 50000, 100000];
 
   useEffect(() => {
     fetchData();
   }, []);
 
-  
+  // Clean up preview URL when component unmounts or file changes
+  useEffect(() => {
+    if (campaignFile) {
+        const objectUrl = URL.createObjectURL(campaignFile);
+        setFilePreview(objectUrl);
+        return () => URL.revokeObjectURL(objectUrl);
+    } else {
+        setFilePreview(null);
+    }
+  }, [campaignFile]);
 
   const fetchData = async () => {
     const { data: campData } = await supabase.from('donation_campaigns').select('*').order('created_at', { ascending: false });
-    // Sinisigurado nating kasama ang 'proof_image_url' sa select
     const { data: donData } = await supabase.from('donations').select('*, profiles(first_name, last_name)').order('created_at', { ascending: false });
-    
     if (campData) setCampaigns(campData);
     if (donData) setDonations(donData);
   };
 
-  const openCreateModal = () => {
-    setFormData({ title: '', target_amount: '', category: 'Scholarship', description: '' });
-    setIsEditing(false);
-    setEditingId(null);
-    setIsModalOpen(true);
-  };
+const openCreateModal = () => {
+  setFormData({ 
+    title: '', 
+    target_amount: '', 
+    category: 'Scholarship', 
+    description: '',
+    image_url: '' // Ginamit ang existing setFormData, hindi nag-declare ng bago
+  });
+  setCampaignFile(null);
+  setIsEditing(false);
+  setEditingId(null);
+  setIsModalOpen(true);
+};
 
   const openEditModal = (campaign: any) => {
-    setFormData({
-      title: campaign.title,
-      target_amount: campaign.target_amount,
-      category: campaign.category,
-      description: campaign.description || ''
-    });
-    setIsEditing(true);
-    setEditingId(campaign.id);
-    setIsModalOpen(true);
+  setFormData({
+    title: campaign.title,
+    target_amount: campaign.target_amount,
+    category: campaign.category,
+    description: campaign.description || '',
+    image_url: campaign.image_url || ''
+  });
+  setCampaignFile(null);
+  setIsEditing(true);
+  setEditingId(campaign.id);
+  setIsModalOpen(true);
+};
+
+
+// NEW: Handler para sa pagpili ng file
+  const handleCampaignFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+        if (file.size > 5 * 1024 * 1024) { // 5MB limit example
+            showToast({ title: 'File too large', message: 'Please select an image under 5MB.', type: 'warning' });
+            return;
+        }
+        setCampaignFile(file);
+    }
   };
 
   const handleRejectSubmit = async () => {
@@ -98,6 +136,31 @@ const [activeDonationId, setActiveDonationId] = useState<string | null>(null);
   }
 };
 
+{isRejectModalOpen && (
+        <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-[110] animate-in fade-in">
+          <div className="bg-white p-8 rounded-3xl w-full max-w-md shadow-2xl animate-in zoom-in-95">
+            <h3 className="text-xl font-black text-gray-900 mb-2">Reject Transaction</h3>
+            <p className="text-sm text-gray-500 mb-6">Please provide a reason. This will be shown to the donor.</p>
+            
+            <textarea 
+              className="w-full border border-gray-100 bg-gray-50 p-4 rounded-2xl focus:ring-2 focus:ring-rose-500 outline-none text-sm font-medium mb-6"
+              placeholder="e.g., Receipt is blurry or reference number doesn't match."
+              rows={4}
+              value={rejectionReason}
+              onChange={e => setRejectionReason(e.target.value)}
+            />
+
+            <div className="flex gap-3">
+              <button onClick={() => setIsRejectModalOpen(false)} className="flex-1 py-3 bg-gray-100 text-gray-600 font-bold rounded-xl hover:bg-gray-200">Cancel</button>
+              <button onClick={handleRejectSubmit} className="flex-1 py-3 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700 shadow-lg shadow-rose-200">Confirm Reject</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+
+
+
   const handleSubmit = async () => {
     if(!formData.title || !formData.target_amount) {
         showToast({ title: 'Validation Error', message: 'Please fill in required fields.', type: 'warning' });
@@ -109,20 +172,21 @@ const [activeDonationId, setActiveDonationId] = useState<string | null>(null);
     let error;
 
     if (isEditing && editingId) {
-      const { error: updateError } = await supabase
-        .from('donation_campaigns')
-        .update({
-          title: formData.title,
-          target_amount: amount,
-          category: formData.category,
-          description: formData.description
-        })
-        .eq('id', editingId);
-      error = updateError;
-    } else {
-      const { error: createError } = await supabase
-        .from('donation_campaigns')
-        .insert([{
+    const { error: updateError } = await supabase
+      .from('donation_campaigns')
+      .update({
+        title: formData.title,
+        target_amount: amount,
+        category: formData.category,
+        description: formData.description,
+        image_url: formData.image_url // Idagdag ito
+      })
+      .eq('id', editingId);
+    error = updateError;
+  } else {
+    const { error: createError } = await supabase
+      .from('donation_campaigns')
+      .insert([{
           title: formData.title,
           target_amount: amount,
           category: formData.category,
@@ -389,6 +453,19 @@ const rejectDonation = async (donationId: string) => {
                   />
                </div>
 
+               <div>
+                 <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Campaign Cover Image URL</label>
+                 <input 
+                   className="w-full border border-gray-100 bg-gray-50 p-4 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-bold text-gray-800"
+                   placeholder="https://images.unsplash.com/..."
+                   value={formData.image_url}
+                   onChange={e => setFormData({...formData, image_url: e.target.value})}
+                 />
+                 <p className="text-[9px] text-gray-400 mt-1 italic">Tip: Use Unsplash links for high-quality photos.</p>
+              </div>
+
+               
+
                <div className="grid grid-cols-2 gap-4">
                   <div>
                      <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Target Amount (₱)</label>
@@ -435,6 +512,28 @@ const rejectDonation = async (donationId: string) => {
           </div>
         </div>
       )}
+
+      {isRejectModalOpen && (
+  <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-[110] animate-in fade-in">
+    <div className="bg-white p-8 rounded-3xl w-full max-w-md shadow-2xl animate-in zoom-in-95">
+      <h3 className="text-xl font-black text-gray-900 mb-2">Reject Transaction</h3>
+      <p className="text-sm text-gray-500 mb-6">Please provide a reason. This will be shown to the donor and recorded in logs.</p>
+      
+      <textarea 
+        className="w-full border border-gray-100 bg-gray-50 p-4 rounded-2xl focus:ring-2 focus:ring-rose-500 outline-none text-sm font-medium mb-6"
+        placeholder="e.g., Receipt is blurry or reference number is invalid."
+        rows={4}
+        value={rejectionReason}
+        onChange={e => setRejectionReason(e.target.value)}
+      />
+
+      <div className="flex gap-3">
+        <button onClick={() => setIsRejectModalOpen(false)} className="flex-1 py-3 bg-gray-100 text-gray-600 font-bold rounded-xl hover:bg-gray-200 transition-colors">Cancel</button>
+        <button onClick={handleRejectSubmit} className="flex-1 py-3 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700 shadow-lg shadow-rose-200 transition-all">Confirm Reject</button>
+      </div>
+    </div>
+  </div>
+)}
 
     </AdminPageLayout>
   );
