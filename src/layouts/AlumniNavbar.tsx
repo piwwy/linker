@@ -4,7 +4,8 @@ import { useAuth } from './../context/AuthContext';
 import { 
   Briefcase, Calendar, Home, LogOut, 
   Menu, X, Bell, ChevronDown, 
-  Search, Users, MessageSquare, BookOpen, Settings
+  Search, Users, MessageSquare, BookOpen, Settings,
+  Heart
 } from 'lucide-react';
 
 const AlumniNavbar: React.FC = () => {
@@ -14,13 +15,14 @@ const AlumniNavbar: React.FC = () => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   // Updated Navigation Links based on Best Practices
-  const navLinks = [
+ const navLinks = [
     { name: 'Dashboard', path: '/alumni/dashboard', icon: Home },
-    { name: 'Network', path: '/alumni/directory', icon: Users }, // Alumni Directory & Search
-    { name: 'Careers', path: '/alumni/jobs', icon: Briefcase }, // Job Board
-    { name: 'Events', path: '/alumni/events', icon: Calendar }, // Event Calendar
-    { name: 'Community', path: '/alumni/forum', icon: MessageSquare }, // Forums/Discussions
-    { name: 'Resources', path: '/alumni/resources', icon: BookOpen }, // Custom Links/Docs
+    { name: 'Network', path: '/alumni/directory', icon: Users }, 
+    { name: 'Careers', path: '/alumni/jobs', icon: Briefcase }, 
+    { name: 'Events', path: '/alumni/events', icon: Calendar }, 
+    { name: 'Community', path: '/alumni/forum', icon: MessageSquare }, 
+    { name: 'Resources', path: '/alumni/resources', icon: BookOpen }, 
+    { name: 'Giving', path: '/alumni/donations', icon: Heart }, 
   ];
 
   const isActive = (path: string) => location.pathname.startsWith(path);

@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../services/supabaseClient'; 
+
 import { Link } from 'react-router-dom';
 import { 
   Briefcase, Calendar, ChevronRight, MapPin, 
-  Users, TrendingUp, Loader2
+  Users, TrendingUp, Loader2, Heart,
 } from 'lucide-react';
 
 // Define Job Type for TypeScript
@@ -23,29 +24,25 @@ const AlumniDashboard: React.FC = () => {
   const profileProgress = 65; 
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loadingJobs, setLoadingJobs] = useState(true);
-
+  const [campaigns, setCampaigns] = useState<any[]>([]);
+const [loadingCampaigns, setLoadingCampaigns] = useState(true);
   // --- FETCH JOBS FROM SUPABASE ---
-  useEffect(() => {
-    const fetchLatestJobs = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('jobs')
-          .select('*')
-          .eq('status', 'active')       // Only active jobs
-          .order('created_at', { ascending: false }) // Newest first
-          .limit(3);                    // Top 3 preview
+// LINE 30-55: Palitan ang buong useEffect at fetchLatestJobs ng ganito:
+useEffect(() => {
+  const fetchData = async () => {
+    // 1. Fetch Jobs (Existing)
+    const { data: jobData } = await supabase.from('jobs').select('*').eq('status', 'active').order('created_at', { ascending: false }).limit(3);
+    setJobs(jobData || []);
+    setLoadingJobs(false);
 
-        if (error) throw error;
-        setJobs(data || []);
-      } catch (err) {
-        console.error('Error fetching jobs:', err);
-      } finally {
-        setLoadingJobs(false);
-      }
-    };
+    // 2. Fetch Campaigns (New)
+    const { data: campData } = await supabase.from('donation_campaigns').select('*').eq('status', 'active').limit(2);
+    setCampaigns(campData || []);
+    setLoadingCampaigns(false);
+  };
 
-    fetchLatestJobs();
-  }, []);
+  fetchData();
+}, []);
 
   const upcomingEvents = [
     { id: 1, title: 'Grand Alumni Homecoming 2026', date: 'Dec 15, 2026', type: 'Reunion' },
@@ -90,7 +87,47 @@ const AlumniDashboard: React.FC = () => {
         
         {/* 2. LEFT COLUMN: FEATURED HIGHLIGHTS & JOBS */}
         <div className="lg:col-span-2 space-y-6">
-          
+          {/* LINE 101: I-paste ito BAGO ang Featured Highlights h3 */}
+<section className="space-y-6 mb-10">
+  <div className="flex justify-between items-center">
+    <h3 className="text-xl font-bold text-gray-800 flex items-center gap-2">
+      <Heart className="w-6 h-6 text-rose-500 fill-rose-500"/> Support LCP Fundraisers
+    </h3>
+    <Link to="/alumni/donations" className="text-sm text-blue-600 font-bold hover:underline">See All</Link>
+  </div>
+
+  <div className="grid md:grid-cols-2 gap-6">
+    {loadingCampaigns ? (
+      <div className="col-span-2 flex justify-center p-10"><Loader2 className="animate-spin text-gray-300"/></div>
+    ) : campaigns.length === 0 ? (
+      <div className="col-span-2 text-center p-8 bg-gray-50 rounded-3xl border border-dashed text-gray-400 text-sm italic">
+        No active fundraisers at the moment.
+      </div>
+    ) : campaigns.map(camp => {
+      const progress = Math.min((camp.current_amount / camp.target_amount) * 100, 100);
+      return (
+        <Link key={camp.id} to="/alumni/donations" className="group bg-white rounded-3xl border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all overflow-hidden flex flex-col">
+          <div className="h-32 bg-slate-100 relative">
+             <img src={camp.image_url || 'https://via.placeholder.com/400x200'} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-all" alt={camp.title} />
+             <span className="absolute top-3 left-3 bg-white/90 backdrop-blur px-2 py-0.5 rounded-lg text-[10px] font-black text-blue-600 uppercase border border-blue-100">{camp.category}</span>
+          </div>
+          <div className="p-5">
+            <h4 className="font-bold text-gray-800 mb-1 group-hover:text-blue-600 transition-colors line-clamp-1">{camp.title}</h4>
+            <div className="mt-4">
+              <div className="flex justify-between text-[10px] font-bold mb-1">
+                <span className="text-emerald-600">₱{camp.current_amount.toLocaleString()}</span>
+                <span className="text-gray-400">{progress.toFixed(0)}%</span>
+              </div>
+              <div className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
+                <div className="h-full bg-emerald-500 transition-all duration-1000" style={{ width: `${progress}%` }}></div>
+              </div>
+            </div>
+          </div>
+        </Link>
+      );
+    })}
+  </div>
+</section>
           <h3 className="text-xl font-bold text-gray-800 flex items-center gap-2">
             <Users className="w-6 h-6 text-blue-600"/> Featured Highlights
           </h3>
@@ -118,8 +155,7 @@ const AlumniDashboard: React.FC = () => {
               <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
                 <Briefcase className="w-5 h-5 text-gray-500"/> Recommended Jobs
               </h3>
-              <Link to="/alumni/jobs" className="text-sm text-blue-600 font-bold hover:underline">View All</Link>
-            </div>
+              <Link to="/alumni/donations" className="text-sm text-blue-600 font-bold hover:underline">See All</Link>        </div>
             
             <div className="space-y-4">
               {loadingJobs ? (

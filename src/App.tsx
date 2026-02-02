@@ -36,11 +36,15 @@ import MasterListUpload from './pages/admin/MasterListUpload';
 // -- navbar for alumni 
 import AlumniDirectory from './pages/alumni/AlumniDirectory';
 import AlumniCommunity from './pages/alumni/AlumniCommunity';
-import AlumniResources from './pages/alumni/AlumniResources';
+import AlumniResources from './pages/alumni/AlumniResources'; 
+
+// alumni
+import AlumniDonations from './pages/alumni/AlumniDonations';
 
 // Idagdag mo ito sa mga imports
 import DonationManager from './pages/admin/DonationManager';
-import DonationPortal from './pages/alumni/DonationPortal';
+// import DonationPortal from './pages/alumni/DonationPortal';
+
 import ReportGenerator from './components/admin/ReportGenerator';
 import TrainAI from './components/admin/TrainAI';
 // --- DASHBOARDS ---
@@ -58,6 +62,7 @@ import PublicDonationPage from './pages/PublicDonationPage';
 import DonationCollections from './pages/admin/DonationCollections';
 
 import AuditTrail from './pages/admin/AuditTrail';
+//import DonationPortal from './pages/alumni/DonationPortal';
 
 // --- PROTECTED ROUTE (Role Checker) ---
 interface ProtectedRouteProps {
@@ -117,8 +122,7 @@ function AppRoutes() {
       <Route path="/onboarding" element={<Onboarding />} />
       <Route path="/signup-options" element={<SignUpOptions />} />
          <Route path="donate" element={<PublicDonationPage />} />
-
-
+   
       {/* =========================================================
     ADMIN PORTAL 
    ========================================================= */}
@@ -232,6 +236,8 @@ function AppRoutes() {
       <Routes>
         <Route path="dashboard" element={<AlumniDashboard />} />
         <Route path="profile" element={<ModulePlaceholder title="My Profile" module="Alumni" />} />
+        
+        <Route path="settings" element={<ModulePlaceholder title="Account Settings" module="Alumni" />} />
         <Route path="jobs" element={<ModulePlaceholder title="Job Opportunities" module="Alumni" />} />
         <Route path="events" element={<ModulePlaceholder title="Upcoming Events" module="Alumni" />} />
      
@@ -240,6 +246,7 @@ function AppRoutes() {
 
         {/* New Alumni Navbar Links */}
         <Route path="directory" element={<AlumniDirectory />} />
+        <Route path="donations" element={<AlumniDonations />} />
 <Route path="jobs" element={<AlumniJobs />} /> {/* Updated */}
 <Route path="events" element={<AlumniEvents />} /> {/* Updated */}
 <Route path="forum" element={<AlumniCommunity />} />

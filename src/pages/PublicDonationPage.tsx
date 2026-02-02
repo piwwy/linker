@@ -4,7 +4,7 @@ import { useToast } from '../context/ToastContext'; // 1. IMPORT TOAST
 import { ChevronRight } from 'lucide-react'; // Para sa stepper
 import Confetti from 'react-confetti';
 import { useWindowSize } from 'react-use';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { 
   Heart, ArrowLeft, CheckCircle, Loader2, 
   CreditCard, Smartphone, Download, Image as ImageIcon 
@@ -13,6 +13,7 @@ import {
 const PublicDonationPage = () => {
   const { showToast } = useToast(); // 2. USE TOAST HOOK
   const { width, height } = useWindowSize();
+  const [searchParams] = useSearchParams(); // <--- Basahin ang URL params
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [selectedCampaign, setSelectedCampaign] = useState<any>(null);
   const [form, setForm] = useState({ 
@@ -45,9 +46,22 @@ const PublicDonationPage = () => {
     fetchCampaigns();
   }, []);
 
+  // 3. I-update ang fetchCampaigns para i-handle ang auto-select
   const fetchCampaigns = async () => {
     const { data } = await supabase.from('donation_campaigns').select('*').eq('status', 'active');
-    if (data) setCampaigns(data);
+    if (data) {
+      setCampaigns(data);
+      
+      // AUTO-SELECT LOGIC:
+      const urlCampId = searchParams.get('campaignId');
+      if (urlCampId) {
+        const target = data.find(c => c.id === urlCampId);
+        if (target) {
+          setSelectedCampaign(target);
+          setStep(2); // Talon agad sa Payment step
+        }
+      }
+    }
   };
 
   const generateReference = () => {
@@ -233,8 +247,9 @@ const PublicDonationPage = () => {
       />
       <span className="absolute top-4 left-4 bg-emerald-500 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest">{camp.category}</span>
     </div>
+    
      <h3 className="text-xl font-bold mt-3 mb-2">{camp.title}</h3>
-                    
+        <p className="text-sm text-gray-300 mb-4 line-clamp-2">{camp.description}</p>          
                   <div className="w-full bg-white/10 rounded-full h-1.5 mt-4">
                      <div className="bg-emerald-500 h-1.5 rounded-full" style={{ width: `${(camp.current_amount / camp.target_amount) * 100}%` }}></div>
                   </div>
@@ -242,7 +257,7 @@ const PublicDonationPage = () => {
                 </div>
             
               ))}
-            </div>
+            </div> 
           </div>
         )}
 
