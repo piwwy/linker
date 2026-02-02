@@ -3,11 +3,10 @@ import { Link } from 'react-router-dom';
 import { supabase } from '../../services/supabaseClient';
 import { 
   Users, Clock, CheckCircle, AlertTriangle, 
-  ArrowRight, Activity, Calendar, Loader2 // <--- Added Loader2
+  ArrowRight, Activity, Calendar, Loader2
 } from 'lucide-react';
 
 const DashboardAdmin: React.FC = () => {
-  // Ang 'loading' ay yellow dati kase di ginagamit. Ngayon gagamitin na natin.
   const [loading, setLoading] = useState(true);
   
   const [stats, setStats] = useState({
@@ -34,7 +33,7 @@ const DashboardAdmin: React.FC = () => {
 
   const fetchDashboardData = async () => {
     try {
-      setLoading(true); // Start loading
+      setLoading(true); 
       
       const { count: total } = await supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'alumni');
       const { count: pending } = await supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('status', 'pending_approval');
@@ -55,7 +54,7 @@ const DashboardAdmin: React.FC = () => {
     } catch (error) {
       console.error('Error fetching dashboard:', error);
     } finally {
-      setLoading(false); // Stop loading
+      setLoading(false);
     }
   };
 
@@ -68,8 +67,6 @@ const DashboardAdmin: React.FC = () => {
     }
   };
 
-  // --- FIX: Loading State Display ---
-  // Ito ang solusyon para mawala ang yellow warning sa 'loading'.
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gray-50">
@@ -82,7 +79,7 @@ const DashboardAdmin: React.FC = () => {
   }
 
   return (
-    <div className="p-8 space-y-8 bg-gray-50/50 min-h-screen">
+    <div className="p-8 space-y-8 bg-gray-50/50 min-h-screen animate-in fade-in duration-500">
       {/* Header */}
       <div className="flex justify-between items-center">
         <div>
@@ -94,18 +91,18 @@ const DashboardAdmin: React.FC = () => {
         </div>
       </div>
 
-      {/* Stats Grid */}
+      {/* Stats Grid - ALL CARDS ARE NOW COLORED & VISIBLE */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         
-        {/* PENDING APPROVALS */}
-        <Link to="/admin/alumni/verify" className="relative overflow-hidden rounded-2xl shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group bg-gradient-to-br from-blue-600 to-blue-800 text-white">
+        {/* 1. PENDING APPROVALS (Blue) -> goes to /admin/approvals */}
+        <Link to="/admin/approvals" className="relative overflow-hidden rounded-2xl shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group bg-gradient-to-br from-blue-600 to-blue-800 text-white">
            <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform">
               <Clock className="w-32 h-32 text-white transform rotate-12 translate-x-8 -translate-y-8" />
            </div>
            <div className="p-6 relative z-10 h-full flex flex-col justify-between">
               <div className="flex justify-between items-start">
                  <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm"><Clock className="w-6 h-6 text-white" /></div>
-                 {stats.pending > 0 && <span className="bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full animate-pulse">ACTION NEEDED</span>}
+                 {stats.pending > 0 && <span className="bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full animate-pulse">ACTION</span>}
               </div>
               <div className="mt-6">
                  <h3 className="text-blue-100 text-sm font-medium uppercase tracking-wider">Pending Approvals</h3>
@@ -117,31 +114,61 @@ const DashboardAdmin: React.FC = () => {
            </div>
         </Link>
 
-        {/* Total Alumni */}
-        <Link to="/admin/alumni/directory" className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all">
-           <div className="flex justify-between items-start mb-4">
-              <div className="p-3 rounded-xl bg-indigo-100 text-indigo-600"><Users className="w-6 h-6" /></div>
+        {/* 2. TOTAL ALUMNI (Indigo/Purple) -> goes to /admin/records */}
+        <Link to="/admin/records" className="relative overflow-hidden rounded-2xl shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group bg-gradient-to-br from-indigo-600 to-purple-700 text-white">
+           <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform">
+              <Users className="w-32 h-32 text-white transform rotate-12 translate-x-8 -translate-y-8" />
            </div>
-           <h3 className="text-gray-500 text-sm font-medium uppercase">Total Alumni</h3>
-           <h1 className="text-4xl font-extrabold text-gray-900 mt-1">{stats.total}</h1>
+           <div className="p-6 relative z-10 h-full flex flex-col justify-between">
+              <div className="flex justify-between items-start">
+                 <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm"><Users className="w-6 h-6 text-white" /></div>
+              </div>
+              <div className="mt-6">
+                 <h3 className="text-indigo-100 text-sm font-medium uppercase tracking-wider">Total Alumni</h3>
+                 <h1 className="text-5xl font-extrabold mt-1">{stats.total}</h1>
+                 <div className="mt-4 flex items-center gap-2 text-sm text-indigo-100 font-medium group-hover:gap-3 transition-all">
+                    View Directory <ArrowRight className="w-4 h-4" />
+                 </div>
+              </div>
+           </div>
         </Link>
 
-        {/* Verified Alumni */}
-        <Link to="/admin/alumni/records" className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all">
-           <div className="flex justify-between items-start mb-4">
-              <div className="p-3 rounded-xl bg-green-100 text-green-600"><CheckCircle className="w-6 h-6" /></div>
+        {/* 3. VERIFIED ALUMNI (Emerald Green) -> goes to /admin/records */}
+        <Link to="/admin/records" className="relative overflow-hidden rounded-2xl shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group bg-gradient-to-br from-emerald-600 to-teal-700 text-white">
+           <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform">
+              <CheckCircle className="w-32 h-32 text-white transform rotate-12 translate-x-8 -translate-y-8" />
            </div>
-           <h3 className="text-gray-500 text-sm font-medium uppercase">Verified</h3>
-           <h1 className="text-4xl font-extrabold text-gray-900 mt-1">{stats.verified}</h1>
+           <div className="p-6 relative z-10 h-full flex flex-col justify-between">
+              <div className="flex justify-between items-start">
+                 <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm"><CheckCircle className="w-6 h-6 text-white" /></div>
+              </div>
+              <div className="mt-6">
+                 <h3 className="text-emerald-100 text-sm font-medium uppercase tracking-wider">Verified</h3>
+                 <h1 className="text-5xl font-extrabold mt-1">{stats.verified}</h1>
+                 <div className="mt-4 flex items-center gap-2 text-sm text-emerald-100 font-medium group-hover:gap-3 transition-all">
+                    View Records <ArrowRight className="w-4 h-4" />
+                 </div>
+              </div>
+           </div>
         </Link>
 
-        {/* Rejected/Issues */}
-        <Link to="/admin/alumni/requests" className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all">
-           <div className="flex justify-between items-start mb-4">
-              <div className="p-3 rounded-xl bg-orange-100 text-orange-600"><AlertTriangle className="w-6 h-6" /></div>
+        {/* 4. REJECTED/ISSUES (Red/Orange) -> goes to /admin/requests */}
+        <Link to="/admin/requests" className="relative overflow-hidden rounded-2xl shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group bg-gradient-to-br from-red-600 to-orange-700 text-white">
+           <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform">
+              <AlertTriangle className="w-32 h-32 text-white transform rotate-12 translate-x-8 -translate-y-8" />
            </div>
-           <h3 className="text-gray-500 text-sm font-medium uppercase">Rejected/Issues</h3>
-           <h1 className="text-4xl font-extrabold text-gray-900 mt-1">{stats.rejected}</h1>
+           <div className="p-6 relative z-10 h-full flex flex-col justify-between">
+              <div className="flex justify-between items-start">
+                 <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm"><AlertTriangle className="w-6 h-6 text-white" /></div>
+              </div>
+              <div className="mt-6">
+                 <h3 className="text-orange-100 text-sm font-medium uppercase tracking-wider">Rejected/Issues</h3>
+                 <h1 className="text-5xl font-extrabold mt-1">{stats.rejected}</h1>
+                 <div className="mt-4 flex items-center gap-2 text-sm text-orange-100 font-medium group-hover:gap-3 transition-all">
+                    Check Issues <ArrowRight className="w-4 h-4" />
+                 </div>
+              </div>
+           </div>
         </Link>
       </div>
 
@@ -157,7 +184,7 @@ const DashboardAdmin: React.FC = () => {
          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
             <div className="flex justify-between items-center mb-4">
                <h3 className="font-bold text-gray-800">Recent Registrations</h3>
-               <Link to="/admin/alumni/verify" className="text-xs text-blue-600 hover:underline">View All</Link>
+               <Link to="/admin/approvals" className="text-xs text-blue-600 hover:underline">View All</Link>
             </div>
             
             <div className="space-y-4">
@@ -165,7 +192,7 @@ const DashboardAdmin: React.FC = () => {
                  <p className="text-gray-400 text-sm text-center py-4">No recent registrations.</p>
                ) : (
                  recentUsers.map((user) => (
-                   <Link key={user.id} to="/admin/alumni/verify" className="flex items-center gap-3 p-3 hover:bg-gray-50 rounded-lg transition-colors cursor-pointer border border-transparent hover:border-gray-100">
+                   <Link key={user.id} to="/admin/approvals" className="flex items-center gap-3 p-3 hover:bg-gray-50 rounded-lg transition-colors cursor-pointer border border-transparent hover:border-gray-100">
                       <img 
                         src={user.avatar_url || `https://ui-avatars.com/api/?name=${user.first_name}+${user.last_name}`} 
                         className="w-10 h-10 rounded-full border border-gray-200" 

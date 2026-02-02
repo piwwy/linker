@@ -29,10 +29,16 @@ import RegistrationApprovals from './pages/admin/RegistrationApprovals'; // Note
 import AllAlumniRecords from './pages/admin/AllAlumniRecords';
 import MasterListUpload from './pages/admin/MasterListUpload';
 
+// -- navbar for alumni 
+import AlumniDirectory from './pages/alumni/AlumniDirectory';
+import AlumniCommunity from './pages/alumni/AlumniCommunity';
+import AlumniResources from './pages/alumni/AlumniResources';
+
 // Idagdag mo ito sa mga imports
 import DonationManager from './pages/admin/DonationManager';
 import DonationPortal from './pages/alumni/DonationPortal';
-
+import ReportGenerator from './components/admin/ReportGenerator';
+import TrainAI from './components/admin/TrainAI';
 // --- DASHBOARDS ---
 import AlumniDashboard from './components/dashboard/AlumniDashboard';
 import DashboardAdmin from './components/dashboard/DashboardAdmin';
@@ -42,6 +48,8 @@ import DashboardLayout from './layouts/DashboardLayout';
 import AdminPageLayout from './components/admin/AdminPageLayout';
 
 import AlumniLayout from './layouts/AlumniLayout';
+import AlumniEvents from './components/alumni/AlumniEvents';
+import AlumniJobs from './components/alumni/AlumniJobs';
 
 
 // --- PROTECTED ROUTE (Role Checker) ---
@@ -177,6 +185,8 @@ function AppRoutes() {
             icon={FileText}
           />
         } />
+        <Route path="reports" element={<ReportGenerator />} />
+<Route path="train-ai" element={<TrainAI />} />
 
         
 
@@ -216,6 +226,14 @@ function AppRoutes() {
         <Route path="events" element={<ModulePlaceholder title="Upcoming Events" module="Alumni" />} />
         <Route path="donate" element={<DonationPortal />} />
         <Route path="*" element={<Navigate to="/alumni/dashboard" replace />} />
+
+
+        {/* New Alumni Navbar Links */}
+        <Route path="directory" element={<AlumniDirectory />} />
+<Route path="jobs" element={<AlumniJobs />} /> {/* Updated */}
+<Route path="events" element={<AlumniEvents />} /> {/* Updated */}
+<Route path="forum" element={<AlumniCommunity />} />
+<Route path="resources" element={<AlumniResources />} />
       </Routes>
     </AlumniLayout>
   </ProtectedRoute>

@@ -9,6 +9,7 @@ import JobsSection from '../components/landing/JobsSection';
 import ContactSection from '../components/landing/ContactSection';
 import Footer from '../components/landing/Footer';
 import NewsSection from '../components/landing/NewsSection';
+import DonationSection from '../components/landing/DonationSection';
 
 const LandingPage: React.FC = () => {
   return (
@@ -21,6 +22,7 @@ const LandingPage: React.FC = () => {
         <AlumniSection />
         <EventsSection />
         <NewsSection />
+        <DonationSection />
         <JobsSection />
         <ContactSection />
       </main>

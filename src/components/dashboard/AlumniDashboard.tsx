@@ -1,23 +1,55 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { supabase } from '../../services/supabaseClient'; 
 import { Link } from 'react-router-dom';
 import { 
-  Briefcase, Calendar, ChevronRight, User, 
-  FileText, CreditCard, Award, MapPin, TrendingUp, AlertCircle
+  Briefcase, Calendar, ChevronRight, MapPin, 
+  Users, TrendingUp, Loader2
 } from 'lucide-react';
+
+// Define Job Type for TypeScript
+interface Job {
+  id: string;
+  title: string;
+  company: string;
+  location: string;
+  type: string;
+}
 
 const AlumniDashboard: React.FC = () => {
   const { user } = useAuth(); 
+  
+  // State for Real Data
+  const profileProgress = 65; 
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [loadingJobs, setLoadingJobs] = useState(true);
 
-  // Mock Data (Sa Phase 2, papalitan natin ito ng Real Data galing Supabase)
-  const profileProgress = 65; // Example: 65% complete
+  // --- FETCH JOBS FROM SUPABASE ---
+  useEffect(() => {
+    const fetchLatestJobs = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('jobs')
+          .select('*')
+          .eq('status', 'active')       // Only active jobs
+          .order('created_at', { ascending: false }) // Newest first
+          .limit(3);                    // Top 3 preview
+
+        if (error) throw error;
+        setJobs(data || []);
+      } catch (err) {
+        console.error('Error fetching jobs:', err);
+      } finally {
+        setLoadingJobs(false);
+      }
+    };
+
+    fetchLatestJobs();
+  }, []);
+
   const upcomingEvents = [
     { id: 1, title: 'Grand Alumni Homecoming 2026', date: 'Dec 15, 2026', type: 'Reunion' },
     { id: 2, title: 'Tech Career Fair', date: 'Oct 20, 2026', type: 'Career' }
-  ];
-  const recommendedJobs = [
-    { id: 1, title: 'Frontend Developer', company: 'Accenture', location: 'Taguig' },
-    { id: 2, title: 'IT Project Manager', company: 'BDO Unibank', location: 'Makati' }
   ];
 
   return (
@@ -25,26 +57,17 @@ const AlumniDashboard: React.FC = () => {
       
       {/* 1. HERO SECTION: Emotional & Personalized */}
       <div className="relative bg-gradient-to-r from-blue-900 to-blue-700 rounded-3xl p-8 text-white shadow-xl overflow-hidden">
-        {/* Background Decor */}
         <div className="absolute top-0 right-0 -mt-10 -mr-10 w-64 h-64 bg-white opacity-10 rounded-full blur-3xl"></div>
         
         <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
           <div>
             <h1 className="text-3xl font-bold mb-2">Welcome Home, {user?.name?.split(' ')[0]}! 👋</h1>
             <p className="text-blue-100 max-w-xl">
-              We're glad to see you again. Check out the latest updates from your alma mater and connect with batchmates.
+              Stay connected with your alma mater. Update your career status to help us track alumni success.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link to="/alumni/profile" className="px-5 py-2.5 bg-white text-blue-900 font-bold rounded-xl text-sm hover:bg-gray-50 transition-colors shadow-sm">
-                Update Profile
-              </Link>
-              <Link to="/alumni/donate" className="px-5 py-2.5 bg-blue-600/50 border border-blue-400 text-white font-bold rounded-xl text-sm hover:bg-blue-600 transition-colors">
-                Give Back
-              </Link>
-            </div>
           </div>
 
-          {/* Profile Completeness Widget (TRACER STUDY STRATEGY) */}
+          {/* Profile Completeness Widget */}
           <div className="bg-white/10 backdrop-blur-md p-5 rounded-2xl border border-white/20 w-full md:w-auto min-w-[280px]">
             <div className="flex justify-between items-center mb-2">
               <span className="text-sm font-semibold text-blue-100">Profile Completeness</span>
@@ -65,60 +88,75 @@ const AlumniDashboard: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         
-        {/* 2. LEFT COLUMN: Main Content (Jobs & Events) */}
-        <div className="lg:col-span-2 space-y-8">
+        {/* 2. LEFT COLUMN: FEATURED HIGHLIGHTS & JOBS */}
+        <div className="lg:col-span-2 space-y-6">
           
-          {/* Quick Actions Grid */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {[
-              { label: 'My ID', icon: CreditCard, color: 'text-purple-600', bg: 'bg-purple-50', link: '/alumni/id' },
-              { label: 'Request Docs', icon: FileText, color: 'text-orange-600', bg: 'bg-orange-50', link: '/alumni/requests' },
-              { label: 'Job Board', icon: Briefcase, color: 'text-blue-600', bg: 'bg-blue-50', link: '/alumni/jobs' },
-              { label: 'Events', icon: Calendar, color: 'text-pink-600', bg: 'bg-pink-50', link: '/alumni/events' },
-            ].map((action, idx) => (
-              <Link key={idx} to={action.link} className={`${action.bg} p-4 rounded-2xl hover:shadow-md transition-all flex flex-col items-center justify-center gap-2 text-center group`}>
-                <div className={`p-3 bg-white rounded-xl shadow-sm group-hover:scale-110 transition-transform`}>
-                  <action.icon className={`w-6 h-6 ${action.color}`} />
+          <h3 className="text-xl font-bold text-gray-800 flex items-center gap-2">
+            <Users className="w-6 h-6 text-blue-600"/> Featured Highlights
+          </h3>
+
+          {/* CARD A: General Homecoming */}
+          <div className="bg-gradient-to-br from-indigo-600 to-purple-700 rounded-2xl p-6 text-white shadow-lg relative overflow-hidden group cursor-pointer hover:shadow-2xl transition-all">
+             <div className="relative z-10">
+                <span className="bg-white/20 text-xs font-bold px-2 py-1 rounded mb-3 inline-block border border-white/30">EVENT OF THE YEAR</span>
+                <h2 className="text-2xl font-bold mb-2">Grand Alumni Homecoming 2026</h2>
+                <p className="text-indigo-100 mb-4 max-w-md">Reconnect with your batchmates, professors, and friends. A night of nostalgia and celebration awaits!</p>
+                <div className="flex items-center gap-4 text-sm font-medium">
+                   <span className="flex items-center gap-1"><Calendar className="w-4 h-4"/> Dec 15, 2026</span>
+                   <span className="flex items-center gap-1"><MapPin className="w-4 h-4"/> School Gymnasium</span>
                 </div>
-                <span className="text-sm font-bold text-gray-700">{action.label}</span>
-              </Link>
-            ))}
+                <button className="mt-6 bg-white text-indigo-700 px-6 py-2 rounded-xl font-bold hover:bg-gray-100 transition-colors shadow-md">
+                  Register Now
+                </button>
+             </div>
+             <Calendar className="absolute -right-6 -bottom-6 w-48 h-48 text-white opacity-10 group-hover:scale-110 transition-transform duration-500"/>
           </div>
 
-          {/* Job Recommendations */}
+          {/* CARD B: JOB RECOMMENDATIONS (Connected to DB) */}
           <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-                <Briefcase className="w-5 h-5 text-gray-500"/> Recommended for You
+                <Briefcase className="w-5 h-5 text-gray-500"/> Recommended Jobs
               </h3>
               <Link to="/alumni/jobs" className="text-sm text-blue-600 font-bold hover:underline">View All</Link>
             </div>
+            
             <div className="space-y-4">
-              {recommendedJobs.map((job) => (
-                <div key={job.id} className="flex items-center justify-between p-4 rounded-xl border border-gray-100 hover:border-blue-100 hover:bg-blue-50/50 transition-colors group">
-                  <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center font-bold text-gray-500">
-                      {job.company.charAt(0)}
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-gray-800 group-hover:text-blue-700">{job.title}</h4>
-                      <p className="text-sm text-gray-500 flex items-center gap-1">
-                        {job.company} • <span className="text-xs bg-gray-100 px-2 py-0.5 rounded text-gray-600">{job.location}</span>
-                      </p>
-                    </div>
-                  </div>
-                  <button className="text-sm font-bold text-blue-600 border border-blue-200 px-4 py-2 rounded-lg hover:bg-blue-600 hover:text-white transition-all">
-                    Apply
-                  </button>
+              {loadingJobs ? (
+                <div className="flex justify-center p-6 text-gray-400">
+                  <Loader2 className="w-6 h-6 animate-spin" />
                 </div>
-              ))}
+              ) : jobs.length === 0 ? (
+                <div className="text-center p-6 text-gray-500 bg-gray-50 rounded-xl border border-dashed border-gray-200">
+                  No job postings available right now.
+                </div>
+              ) : (
+                jobs.map((job) => (
+                  <div key={job.id} className="flex items-center justify-between p-4 rounded-xl border border-gray-100 hover:border-blue-100 hover:bg-blue-50/50 transition-colors group">
+                    <div className="flex items-center gap-4">
+                      <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center font-bold text-gray-500 uppercase">
+                        {job.company.charAt(0)}
+                      </div>
+                      <div>
+                        <h4 className="font-bold text-gray-800 group-hover:text-blue-700">{job.title}</h4>
+                        <p className="text-sm text-gray-500 flex items-center gap-1">
+                          {job.company} • <span className="text-xs bg-gray-100 px-2 py-0.5 rounded text-gray-600">{job.location}</span>
+                        </p>
+                      </div>
+                    </div>
+                    <Link to="/alumni/jobs" className="text-sm font-bold text-blue-600 border border-blue-200 px-4 py-2 rounded-lg hover:bg-blue-600 hover:text-white transition-all">
+                      Apply
+                    </Link>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
         </div>
 
         {/* 3. RIGHT COLUMN: Updates & Status */}
-        <div className="space-y-8">
+        <div className="space-y-6">
           
           {/* Upcoming Events Widget */}
           <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
@@ -127,8 +165,8 @@ const AlumniDashboard: React.FC = () => {
             </h3>
             <div className="space-y-4">
               {upcomingEvents.map((event) => (
-                <div key={event.id} className="flex gap-3">
-                  <div className="flex flex-col items-center justify-center bg-blue-50 text-blue-700 rounded-xl w-14 h-14 p-1 flex-shrink-0">
+                <div key={event.id} className="flex gap-3 items-center hover:bg-gray-50 p-2 rounded-lg transition-colors cursor-pointer">
+                  <div className="flex flex-col items-center justify-center bg-blue-50 text-blue-700 rounded-xl w-14 h-14 p-1 flex-shrink-0 border border-blue-100">
                     <span className="text-[10px] font-bold uppercase">{event.date.split(' ')[0]}</span>
                     <span className="text-xl font-bold leading-none">{event.date.split(' ')[1].replace(',','')}</span>
                   </div>
@@ -140,7 +178,7 @@ const AlumniDashboard: React.FC = () => {
                   </div>
                 </div>
               ))}
-              <Link to="/alumni/events" className="block w-full py-2 text-center text-sm font-bold text-gray-500 hover:text-blue-600 bg-gray-50 rounded-lg mt-2">
+              <Link to="/alumni/events" className="block w-full py-2.5 text-center text-sm font-bold text-gray-600 hover:text-blue-600 bg-gray-50 hover:bg-gray-100 rounded-xl mt-2 transition-all">
                 View Calendar
               </Link>
             </div>
@@ -149,17 +187,23 @@ const AlumniDashboard: React.FC = () => {
           {/* Tracer Study / Employment Status */}
           <div className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 text-white shadow-lg">
              <div className="flex items-center gap-3 mb-4">
-               <div className="p-2 bg-white/10 rounded-lg">
+               <div className="p-2 bg-white/10 rounded-lg backdrop-blur-sm">
                  <TrendingUp className="w-5 h-5 text-green-400" />
                </div>
                <div>
-                 <p className="text-xs text-gray-400 uppercase font-bold">Employment Status</p>
-                 <p className="font-bold">Employed (Full-time)</p>
+                 <p className="text-xs text-gray-400 uppercase font-bold tracking-wider">Employment Status</p>
+                 <p className="font-bold text-lg">Employed (Full-time)</p>
                </div>
              </div>
-             <div className="text-xs text-gray-400 border-t border-white/10 pt-3">
-               Last updated: 3 months ago
-               <button className="block mt-2 text-green-400 font-bold hover:underline">Update Status</button>
+             
+             <div className="bg-white/5 rounded-lg p-3 mb-3 border border-white/10">
+                <p className="text-xs text-gray-300">Current:</p>
+                <p className="text-sm font-medium text-white">Software Engineer at Google</p>
+             </div>
+
+             <div className="text-xs text-gray-400 border-t border-white/10 pt-3 flex justify-between items-center">
+               <span>Last updated: 3 mos ago</span>
+               <Link to="/alumni/profile" className="text-green-400 font-bold hover:text-green-300 transition-colors">Update</Link>
              </div>
           </div>
 

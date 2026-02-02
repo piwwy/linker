@@ -24,6 +24,7 @@ const Navbar: React.FC = () => {
     { name: 'Alumni', href: '#alumni' },
     { name: 'Events', href: '#events' },
     { name: 'News', href: '#news' },
+    {name: 'donation', href: '#donation' },
     { name: 'Jobs', href: '#jobs' },
     { name: 'Contact', href: '#contact' },
   ];
