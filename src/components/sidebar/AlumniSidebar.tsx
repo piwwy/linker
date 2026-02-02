@@ -11,6 +11,7 @@ import {
   ChevronRight,
   LogOut,
   User2,
+  Heart,
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -68,6 +69,14 @@ const AlumniSidebar: React.FC = () => {
         { name: "Request Form", path: "/alumni/documents/request" },
       ],
     },
+    // Add this to your menu items
+{
+  name: "Give Back",
+  icon: Heart,
+  subItems: [
+    { name: "Donate", path: "/alumni/donationportal" },
+  ],
+},
   ];
 
   useEffect(() => {
@@ -109,7 +118,7 @@ const AlumniSidebar: React.FC = () => {
           className="flex items-center gap-2 cursor-pointer"
         >
           <img
-            src="/logosms.png"
+            src="/images/logosmss.png"
             alt="AMS Logo"
             className={`object-contain transition-all duration-300 ${
               collapsed ? "w-8 h-8" : "w-9 h-9 ml-[2px]"

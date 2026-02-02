@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
+import { Heart } from 'lucide-react';
 import {
   LayoutDashboard,
   Users,
@@ -68,6 +69,13 @@ const AdminSidebar: React.FC = () => {
       subItems: [
         { name: "Email Blast", path: "/admin/communication/email" },
         { name: "System Reports", path: "/admin/reports" },
+      ],
+    },
+    {
+      name: "Philanthropy",
+      icon: Heart, // Pwede ring DollarSign
+      subItems: [
+        { name: "Donation Collections", path: "/admin/donations" },
       ],
     },
   ];

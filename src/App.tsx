@@ -25,9 +25,13 @@ import Onboarding from './pages/Onboarding';
 import SignUpOptions from './pages/SignUpOptions';
 
 // --- ADMIN PAGES (Matched with your specific filenames) ---
-import RegistrationApprovals from './pages/admin/Registrationapprovals'; // Note: small 'a'
-import AllAlumniRecords from './pages/admin/Allalumnirecords';
+import RegistrationApprovals from './pages/admin/RegistrationApprovals'; // Note: small 'a'
+import AllAlumniRecords from './pages/admin/AllAlumniRecords';
 import MasterListUpload from './pages/admin/MasterListUpload';
+
+// Idagdag mo ito sa mga imports
+import DonationManager from './pages/admin/DonationManager';
+import DonationPortal from './pages/alumni/DonationPortal';
 
 // --- DASHBOARDS ---
 import AlumniDashboard from './components/dashboard/AlumniDashboard';
@@ -36,6 +40,8 @@ import DashboardAdmin from './components/dashboard/DashboardAdmin';
 // --- LAYOUTS ---
 import DashboardLayout from './layouts/DashboardLayout';
 import AdminPageLayout from './components/admin/AdminPageLayout';
+
+import AlumniLayout from './layouts/AlumniLayout';
 
 
 // --- PROTECTED ROUTE (Role Checker) ---
@@ -116,6 +122,10 @@ function AppRoutes() {
 
     {/* Sidebar: /admin/upload */}
     <Route path="upload" element={<MasterListUpload />} />
+
+  {/* 3. Philanthropy / Donations */}
+              <Route path="donations" element={<DonationManager />} />
+
         {/* 3. Career Tracking & Analytics (NEW - Gamit ang Layout) */}
         <Route path="tracking/career" element={
           <AdminPageLayout 
@@ -168,6 +178,8 @@ function AppRoutes() {
           />
         } />
 
+        
+
         {/* Catch-all: Ito ang dahilan kung bakit bumabalik sa dashboard dati. 
             Ngayon, gagana na ang mga nasa taas kaya hindi na ito tatamaan agad. */}
         <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
@@ -190,23 +202,24 @@ function AppRoutes() {
           </ProtectedRoute>
       } />
 
-      {/* =========================================================
-          ALUMNI PORTAL
-         ========================================================= */}
-      <Route path="/alumni/*" element={
-          <ProtectedRoute allowedRoles={['alumni']}>
-            <DashboardLayout>
-              <Routes>
-                <Route path="dashboard" element={<AlumniDashboard />} />
-                <Route path="profile" element={<ModulePlaceholder title="My Profile" module="Alumni" />} />
-                <Route path="jobs" element={<ModulePlaceholder title="Job Opportunities" module="Alumni" />} />
-                <Route path="events" element={<ModulePlaceholder title="Upcoming Events" module="Alumni" />} />
-                <Route path="*" element={<Navigate to="/alumni/dashboard" replace />} />
-              </Routes>
-            </DashboardLayout>
-          </ProtectedRoute>
-        }
-      />
+     {/* =========================================================
+    ALUMNI PORTAL (Using New Upwork-Style Layout)
+   ========================================================= */}
+<Route path="/alumni/*" element={
+  <ProtectedRoute allowedRoles={['alumni']}>
+    {/* DITO NATIN PINALITAN: */}
+    <AlumniLayout> 
+      <Routes>
+        <Route path="dashboard" element={<AlumniDashboard />} />
+        <Route path="profile" element={<ModulePlaceholder title="My Profile" module="Alumni" />} />
+        <Route path="jobs" element={<ModulePlaceholder title="Job Opportunities" module="Alumni" />} />
+        <Route path="events" element={<ModulePlaceholder title="Upcoming Events" module="Alumni" />} />
+        <Route path="donate" element={<DonationPortal />} />
+        <Route path="*" element={<Navigate to="/alumni/dashboard" replace />} />
+      </Routes>
+    </AlumniLayout>
+  </ProtectedRoute>
+} />
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
