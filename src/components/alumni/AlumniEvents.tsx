@@ -1,387 +1,393 @@
-// src/pages/alumni/AlumniEvents.tsx
-// EVENTS PAGE FOR ALUMNI - View and Register for Events
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { 
-  Calendar, MapPin, Clock, Users, ArrowLeft, Search,
-  CheckCircle, X,  Sparkles, CalendarCheck,
-  UserCheck, PartyPopper
+import React, { useEffect, useState } from 'react';
+import { supabase } from '../../services/supabaseClient';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import {
+  Calendar, MapPin, Clock, Image as ImageIcon,
+  Users, CheckCircle2, CalendarPlus, Share2,
+  Loader2, Timer, Plus, X
 } from 'lucide-react';
 
-interface Event {
-  id: string;
-  name: string;
-  description: string;
-  date: string;
-  time: string;
-  location: string;
-  type: 'Reunion' | 'Career' | 'Seminar' | 'Social' | 'Batch';
-  attendees_limit?: number;
-  current_attendees: number;
-  is_featured?: boolean;
-  organizer: string;
-}
-
-const AlumniEvents: React.FC = () => {
+const AlumniEvents = () => {
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const [events, setEvents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterType, setFilterType] = useState('all');
-  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
-  const [showRegisterModal, setShowRegisterModal] = useState(false);
-  const [registering, setRegistering] = useState(false);
-  const [registeredEvents, setRegisteredEvents] = useState<string[]>(['1']);
-
-  const [events] = useState<Event[]>([
-    {
-      id: '1',
-      name: 'Grand Alumni Homecoming 2025',
-      description: 'Join us for the biggest alumni gathering of the year! Reconnect with old friends and celebrate our shared memories.',
-      date: '2025-02-20',
-      time: '5:00 PM',
-      location: 'BCP Main Campus Gymnasium',
-      type: 'Reunion',
-      attendees_limit: 500,
-      current_attendees: 234,
-      is_featured: true,
-      organizer: 'Alumni Relations Office'
-    },
-    {
-      id: '2',
-      name: 'Career Fair & Job Expo 2025',
-      description: 'Meet top employers and explore career opportunities. Bring your resume and dress professionally!',
-      date: '2025-03-05',
-      time: '9:00 AM',
-      location: 'University Hall',
-      type: 'Career',
-      attendees_limit: 200,
-      current_attendees: 87,
-      organizer: 'Career Development Center'
-    },
-    {
-      id: '3',
-      name: 'Batch 2020 Reunion',
-      description: 'Special reunion for Class of 2020. Celebrate 5 years since graduation!',
-      date: '2025-03-15',
-      time: '6:00 PM',
-      location: 'Alumni Center',
-      type: 'Batch',
-      attendees_limit: 100,
-      current_attendees: 45,
-      organizer: 'Batch 2020 Committee'
-    },
-    {
-      id: '4',
-      name: 'Tech Talk: AI in Business',
-      description: 'Learn how AI is transforming industries from our alumni experts in tech.',
-      date: '2025-03-22',
-      time: '2:00 PM',
-      location: 'Online via Zoom',
-      type: 'Seminar',
-      current_attendees: 156,
-      organizer: 'IT Alumni Chapter'
-    },
-    {
-      id: '5',
-      name: 'Alumni Night Out',
-      description: 'Casual get-together for alumni. Food, drinks, and great company!',
-      date: '2025-04-05',
-      time: '7:00 PM',
-      location: 'The Social Club, BGC',
-      type: 'Social',
-      attendees_limit: 50,
-      current_attendees: 32,
-      organizer: 'Young Alumni Network'
-    }
-  ]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), 800);
-    return () => clearTimeout(timer);
-  }, []);
-
-  const filteredEvents = events.filter(event => {
-    const matchesSearch = event.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         event.location.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesType = filterType === 'all' || event.type === filterType;
-    return matchesSearch && matchesType;
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [rsvpLoading, setRsvpLoading] = useState<string | null>(null);
+  const [isAddEventOpen, setIsAddEventOpen] = useState(false);
+  const [addEventLoading, setAddEventLoading] = useState(false);
+  const [eventForm, setEventForm] = useState({
+    title: '', description: '', date: '', location: '', category: 'Reunions', image_url: ''
   });
 
-  const handleRegister = async () => {
-    if (!selectedEvent) return;
-    setRegistering(true);
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    setRegisteredEvents(prev => [...prev, selectedEvent.id]);
-    setRegistering(false);
-    setShowRegisterModal(false);
+  useEffect(() => {
+    fetchEvents();
+  }, []);
+
+  const fetchEvents = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('alumni_events')
+        .select('*, event_attendees(count)')
+        .order('date', { ascending: true });
+
+      if (error) throw error;
+      setEvents(data || []);
+    } catch (err: any) {
+      showToast({ title: 'Error', message: err.message, type: 'error' });
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleUnregister = async (eventId: string) => {
-    if (!confirm('Are you sure you want to cancel your registration?')) return;
-    setRegisteredEvents(prev => prev.filter(id => id !== eventId));
+  const handleShare = async (event: any) => {
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: event.title,
+          text: `Join me at ${event.title} on ${new Date(event.date).toLocaleDateString()}!`,
+          url: window.location.href,
+        });
+      } catch (err) { console.log(err); }
+    } else {
+      navigator.clipboard.writeText(window.location.href);
+      showToast({ title: 'Link Copied', message: 'Event link copied to clipboard!', type: 'success' });
+    }
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-PH', {
-      weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
-    });
+  const handleAddToCalendar = (event: any) => {
+    const start = new Date(event.date).toISOString().replace(/-|:|\.\d\d\d/g, "");
+    const end = new Date(new Date(event.date).getTime() + 3600000).toISOString().replace(/-|:|\.\d\d\d/g, "");
+    const googleUrl = `https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.title)}&dates=${start}/${end}&details=${encodeURIComponent(event.description || '')}&location=${encodeURIComponent(event.location)}&sf=true&output=xml`;
+    window.open(googleUrl, '_blank');
   };
 
-  const typeColors: Record<string, string> = {
-    'Reunion': 'bg-purple-100 text-purple-700',
-    'Career': 'bg-blue-100 text-blue-700',
-    'Seminar': 'bg-emerald-100 text-emerald-700',
-    'Social': 'bg-pink-100 text-pink-700',
-    'Batch': 'bg-amber-100 text-amber-700'
+  const handleAddEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAddEventLoading(true);
+    try {
+      const { error } = await supabase.from('alumni_events').insert([{
+        ...eventForm,
+        created_by: user?.id
+      }]);
+      if (error) throw error;
+      showToast({ title: 'Event Created!', message: 'Your event has been published.', type: 'success' });
+      setIsAddEventOpen(false);
+      setEventForm({ title: '', description: '', date: '', location: '', category: 'Reunions', image_url: '' });
+      fetchEvents();
+    } catch (err: any) {
+      showToast({ title: 'Error', message: err.message, type: 'error' });
+    } finally {
+      setAddEventLoading(false);
+    }
   };
 
-  const isRegistered = (eventId: string) => registeredEvents.includes(eventId);
+  const pastEvents = [
+    { id: 'p1', title: 'BCP Alumni Sportsfest 2025', category: 'Sports', img: 'https://images.unsplash.com/photo-1541252260730-0412e8e2108e?auto=format&fit=crop&w=600&q=80', date: 'March 15, 2025', attendees: 120 },
+    { id: 'p2', title: 'AI in Education Webinar', category: 'Webinars', img: 'https://images.unsplash.com/photo-1591115765373-520b7a3d72a7?auto=format&fit=crop&w=600&q=80', date: 'January 22, 2025', attendees: 85 },
+    { id: 'p3', title: 'BPO Career Caravan 2025', category: 'Career Fairs', img: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=600&q=80', date: 'February 10, 2025', attendees: 200 }
+  ];
+
+  const handleRSVP = async (eventId: string) => {
+    try {
+      setRsvpLoading(eventId);
+      const { error } = await supabase
+        .from('event_attendees')
+        .upsert({ event_id: eventId, alumni_id: user?.id, status: 'confirmed' });
+
+      if (error) throw error;
+      showToast({ title: 'RSVP Success!', message: "We've added you to the guest list.", type: 'success' });
+      fetchEvents();
+    } catch (err: any) {
+      showToast({ title: 'RSVP Failed', message: 'You might already be registered.', type: 'info' });
+    } finally {
+      setRsvpLoading(null);
+    }
+  };
+
+  const featuredEvent = events.find(e => e.is_featured) || events[0];
+  const categories = ['All', 'Reunions', 'Webinars', 'Sports', 'Career Fairs'];
+
+  if (loading) return <div className="h-64 flex items-center justify-center"><Loader2 className="animate-spin text-blue-600" /></div>;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-purple-50/30">
-      
-      {/* Header */}
-      <div className="bg-gradient-to-r from-purple-600 via-violet-600 to-indigo-700 text-white">
-        <div className="max-w-7xl mx-auto px-6 py-8">
-          <Link to="/alumni/dashboard" className="inline-flex items-center gap-2 text-purple-200 hover:text-white mb-4 text-sm">
-            <ArrowLeft className="w-4 h-4" /> Back to Dashboard
-          </Link>
-          
-          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-            <div>
-              <h1 className="text-3xl font-bold flex items-center gap-3">
-                <Calendar className="w-8 h-8" /> Alumni Events
-              </h1>
-              <p className="text-purple-100 mt-2">Discover and register for upcoming alumni events</p>
-            </div>
-            
-            <div className="flex items-center gap-3">
-              <div className="bg-white/10 backdrop-blur-sm px-4 py-2 rounded-xl">
-                <span className="text-2xl font-bold">{registeredEvents.length}</span>
-                <span className="text-purple-200 text-sm ml-2">Registered</span>
-              </div>
-            </div>
-          </div>
+    <div className="max-w-7xl mx-auto space-y-10 animate-in fade-in duration-700 pb-20">
 
-          {/* Search */}
-          <div className="mt-6 flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-4 top-3.5 w-5 h-5 text-gray-400" />
-              <input 
-                type="text"
-                placeholder="Search events..."
-                className="w-full pl-12 pr-4 py-3 rounded-xl bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-300"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-            <select 
-              className="px-4 py-3 rounded-xl bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-300"
-              value={filterType}
-              onChange={(e) => setFilterType(e.target.value)}
-            >
-              <option value="all">All Types</option>
-              <option value="Reunion">Reunion</option>
-              <option value="Career">Career</option>
-              <option value="Seminar">Seminar</option>
-              <option value="Social">Social</option>
-              <option value="Batch">Batch</option>
-            </select>
-          </div>
-        </div>
-      </div>
+       {/* 1. FEATURED EVENT HERO (With Live Status) */}
+       {featuredEvent && (
+         <div className="relative h-[450px] rounded-[2.5rem] overflow-hidden group shadow-2xl">
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent z-10" />
+            <img
+              src={featuredEvent.image_url || 'https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&q=80'}
+              className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000"
+              alt="Featured"
+            />
 
-      {/* Content */}
-      <div className="max-w-7xl mx-auto px-6 py-8">
-        
-        {/* My Registrations */}
-        {registeredEvents.length > 0 && (
-          <div className="mb-8">
-            <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-              <CalendarCheck className="w-5 h-5 text-emerald-600" /> My Registered Events
-            </h2>
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {events.filter(e => isRegistered(e.id)).map(event => (
-                <div key={event.id} className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${typeColors[event.type]}`}>
-                      {event.type}
-                    </span>
-                    <span className="flex items-center gap-1 text-emerald-600 text-xs font-medium">
-                      <CheckCircle className="w-4 h-4" /> Registered
-                    </span>
-                  </div>
-                  <h3 className="font-semibold text-gray-900">{event.name}</h3>
-                  <p className="text-sm text-gray-600 mt-1 flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5" /> {formatDate(event.date)}
-                  </p>
-                  <button 
-                    onClick={() => handleUnregister(event.id)}
-                    className="mt-3 text-xs text-red-600 hover:text-red-700 font-medium"
+            <div className="relative z-20 h-full flex flex-col justify-end p-10 md:p-16 text-white max-w-3xl">
+               <div className="flex items-center gap-3 mb-4">
+                  <span className="bg-blue-600 px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
+                    <Timer className="w-3 h-3"/> Featured Event
+                  </span>
+                  <span className="bg-white/10 backdrop-blur px-4 py-1 rounded-full text-[10px] font-bold uppercase border border-white/20">
+                    {new Date(featuredEvent.date) > new Date() ? 'Upcoming' : 'Past'}
+                  </span>
+               </div>
+
+               <h1 className="text-4xl md:text-6xl font-black mb-4 tracking-tighter leading-none">
+                 {featuredEvent.title}
+               </h1>
+
+               <div className="flex flex-wrap gap-6 text-sm font-medium text-slate-200 mb-8">
+                  <span className="flex items-center gap-2 bg-white/5 p-2 px-3 rounded-xl border border-white/10">
+                    <Calendar className="w-4 h-4 text-blue-400"/> {new Date(featuredEvent.date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                  </span>
+                  <span className="flex items-center gap-2 bg-white/5 p-2 px-3 rounded-xl border border-white/10">
+                    <MapPin className="w-4 h-4 text-rose-400"/> {featuredEvent.location}
+                  </span>
+                  <span className="flex items-center gap-2 bg-white/5 p-2 px-3 rounded-xl border border-white/10">
+                    <Users className="w-4 h-4 text-emerald-400"/> {featuredEvent.event_attendees?.[0]?.count || 0} Registered
+                  </span>
+               </div>
+
+               <div className="flex gap-4">
+                  <button
+                    onClick={() => handleRSVP(featuredEvent.id)}
+                    disabled={rsvpLoading === featuredEvent.id}
+                    className="bg-white text-slate-900 px-8 py-4 rounded-2xl font-black hover:bg-blue-50 transition-all shadow-xl flex items-center gap-2"
                   >
-                    Cancel Registration
+                    {rsvpLoading === featuredEvent.id ? <Loader2 className="animate-spin w-5 h-5"/> : <>RSVP Now <CheckCircle2 className="w-5 h-5"/></>}
                   </button>
-                </div>
-              ))}
+                  <button
+                    onClick={() => handleAddToCalendar(featuredEvent)}
+                    className="bg-white/10 backdrop-blur text-white border border-white/20 px-8 py-4 rounded-2xl font-black hover:bg-white/20 transition-all flex items-center gap-2"
+                  >
+                    <CalendarPlus className="w-5 h-5"/> Add to Calendar
+                  </button>
+               </div>
             </div>
-          </div>
-        )}
+         </div>
+       )}
 
-        {/* All Events */}
-        <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-          <PartyPopper className="w-5 h-5 text-purple-600" /> Upcoming Events
-        </h2>
-        
-        <div className="space-y-4">
-          {loading ? (
-            [...Array(3)].map((_, i) => (
-              <div key={i} className="bg-white rounded-2xl p-6 border border-gray-100 animate-pulse">
-                <div className="flex gap-4">
-                  <div className="w-20 h-20 bg-gray-200 rounded-xl"></div>
-                  <div className="flex-1 space-y-3">
-                    <div className="h-5 bg-gray-200 rounded w-3/4"></div>
-                    <div className="h-4 bg-gray-100 rounded w-1/2"></div>
-                  </div>
-                </div>
-              </div>
-            ))
-          ) : filteredEvents.length === 0 ? (
-            <div className="bg-white rounded-2xl p-12 text-center border-2 border-dashed border-gray-200">
-              <Calendar className="w-16 h-16 text-gray-200 mx-auto mb-4" />
-              <h3 className="text-xl font-bold text-gray-900 mb-2">No Events Found</h3>
-              <p className="text-gray-500">Try adjusting your search or filter</p>
-            </div>
-          ) : (
-            filteredEvents.map(event => (
-              <div 
-                key={event.id}
-                className={`bg-white rounded-2xl border border-gray-100 overflow-hidden hover:shadow-lg transition-all ${
-                  event.is_featured ? 'ring-2 ring-purple-200' : ''
+       {/* 2. CATEGORY FILTER + ADD EVENT BUTTON */}
+       <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+          <div className="flex gap-2 overflow-x-auto no-scrollbar">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setActiveCategory(cat)}
+                className={`px-6 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
+                  activeCategory === cat ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-100'
                 }`}
               >
-                {event.is_featured && (
-                  <div className="bg-gradient-to-r from-purple-500 to-violet-500 text-white text-xs font-bold px-4 py-1.5 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3" /> Featured Event
-                  </div>
-                )}
-                
-                <div className="p-5">
-                  <div className="flex flex-col lg:flex-row gap-5">
-                    {/* Date Card */}
-                    <div className="flex-shrink-0">
-                      <div className="w-20 h-20 bg-gradient-to-br from-purple-100 to-violet-100 rounded-xl flex flex-col items-center justify-center border border-purple-200">
-                        <span className="text-xs font-bold text-purple-600 uppercase">
-                          {new Date(event.date).toLocaleDateString('en-US', { month: 'short' })}
-                        </span>
-                        <span className="text-2xl font-bold text-gray-900">
-                          {new Date(event.date).getDate()}
-                        </span>
-                      </div>
-                    </div>
-                    
-                    {/* Content */}
-                    <div className="flex-1">
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${typeColors[event.type]}`}>
-                            {event.type}
-                          </span>
-                          <h3 className="text-xl font-bold text-gray-900 mt-2">{event.name}</h3>
-                          <p className="text-gray-600 mt-1 line-clamp-2">{event.description}</p>
-                        </div>
-                        
-                        {isRegistered(event.id) ? (
-                          <span className="flex items-center gap-1 px-3 py-1.5 bg-emerald-100 text-emerald-700 rounded-full text-sm font-medium whitespace-nowrap">
-                            <CheckCircle className="w-4 h-4" /> Registered
-                          </span>
-                        ) : (
-                          <button
-                            onClick={() => { setSelectedEvent(event); setShowRegisterModal(true); }}
-                            className="px-4 py-2 bg-purple-600 text-white rounded-xl font-medium hover:bg-purple-700 transition-colors whitespace-nowrap"
-                          >
-                            Register
-                          </button>
-                        )}
-                      </div>
-                      
-                      <div className="flex flex-wrap items-center gap-4 mt-4 text-sm text-gray-500">
-                        <span className="flex items-center gap-1.5">
-                          <Clock className="w-4 h-4" /> {event.time}
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          <MapPin className="w-4 h-4" /> {event.location}
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          <Users className="w-4 h-4" /> 
-                          {event.current_attendees}{event.attendees_limit ? `/${event.attendees_limit}` : ''} attending
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-
-      {/* Register Modal */}
-      {showRegisterModal && selectedEvent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full">
-            <div className="p-6 border-b border-gray-100">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xl font-bold text-gray-900">Confirm Registration</h3>
-                <button onClick={() => setShowRegisterModal(false)} className="text-gray-400 hover:text-gray-600">
-                  <X className="w-6 h-6" />
-                </button>
-              </div>
-            </div>
-            
-            <div className="p-6">
-              <div className="bg-purple-50 rounded-xl p-4 mb-4">
-                <h4 className="font-bold text-gray-900">{selectedEvent.name}</h4>
-                <p className="text-sm text-gray-600 mt-1">{formatDate(selectedEvent.date)} at {selectedEvent.time}</p>
-                <p className="text-sm text-gray-600 flex items-center gap-1 mt-1">
-                  <MapPin className="w-3.5 h-3.5" /> {selectedEvent.location}
-                </p>
-              </div>
-              
-              <div className="bg-blue-50 rounded-xl p-4">
-                <p className="text-sm text-blue-700 flex items-start gap-2">
-                  <UserCheck className="w-5 h-5 flex-shrink-0 mt-0.5" />
-                  You will receive a confirmation email with event details and QR code for check-in.
-                </p>
-              </div>
-            </div>
-            
-            <div className="p-6 border-t border-gray-100 flex gap-3">
-              <button 
-                onClick={() => setShowRegisterModal(false)}
-                className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-xl font-semibold hover:bg-gray-200 transition-colors"
-              >
-                Cancel
+                {cat}
               </button>
-              <button 
-                onClick={handleRegister}
-                disabled={registering}
-                className="flex-1 py-3 bg-purple-600 text-white rounded-xl font-semibold hover:bg-purple-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
-              >
-                {registering ? (
-                  <>
-                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                    Registering...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle className="w-4 h-4" /> Confirm Registration
-                  </>
-                )}
-              </button>
-            </div>
+            ))}
           </div>
-        </div>
-      )}
+          
+       </div>
+
+      
+
+       {/* 3. EVENT GRID (LinkedIn Style Cards) */}
+       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {events.filter(e => activeCategory === 'All' || e.category === activeCategory).map((event) => (
+             <div key={event.id} className="bg-white rounded-[2rem] border border-slate-100 shadow-sm hover:shadow-2xl transition-all duration-500 overflow-hidden flex flex-col group">
+                <div className="h-48 relative overflow-hidden bg-slate-100">
+                   <img
+                    src={event.image_url || 'https://via.placeholder.com/400x200?text=Event'}
+                    className="w-full h-full object-cover opacity-90 group-hover:scale-110 transition-transform duration-700"
+                    alt={event.title}
+                   />
+                   <div className="absolute top-4 left-4 bg-white/90 backdrop-blur px-3 py-1 rounded-full text-[10px] font-black text-slate-900 uppercase tracking-tighter">
+                      {event.category}
+                   </div>
+                   <div className="absolute bottom-4 right-4 bg-blue-600 text-white w-12 h-12 rounded-2xl flex flex-col items-center justify-center font-black shadow-lg">
+                      <span className="text-[10px] leading-none">{new Date(event.date).toLocaleString('default', { month: 'short' }).toUpperCase()}</span>
+                      <span className="text-lg leading-none">{new Date(event.date).getDate()}</span>
+                   </div>
+                </div>
+
+                <div className="p-8 flex-1 flex flex-col">
+                   <h3 className="text-xl font-black text-slate-900 mb-3 group-hover:text-blue-600 transition-colors line-clamp-2">
+                     {event.title}
+                   </h3>
+                   <div className="space-y-2 mb-4">
+                      <p className="flex items-center gap-2 text-xs font-bold text-slate-400">
+                        <Clock className="w-3.5 h-3.5 text-blue-500"/>
+                        {new Date(event.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </p>
+                      <p className="flex items-center gap-2 text-xs font-bold text-slate-400 line-clamp-1">
+                        <MapPin className="w-3.5 h-3.5 text-rose-500"/> {event.location}
+                      </p>
+                   </div>
+
+                   {/* Add to Calendar link */}
+                   <button
+                     onClick={() => handleAddToCalendar(event)}
+                     className="flex items-center gap-1.5 text-[10px] font-bold text-blue-600 hover:text-blue-800 transition-colors mb-6 uppercase tracking-widest"
+                   >
+                     <CalendarPlus className="w-3.5 h-3.5"/> Add to Calendar
+                   </button>
+
+                   <div className="mt-auto flex items-center justify-between gap-4">
+                      <button
+                        onClick={() => handleRSVP(event.id)}
+                        disabled={rsvpLoading === event.id}
+                        className="flex-1 py-3 bg-slate-50 text-slate-900 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-blue-600 hover:text-white transition-all flex items-center justify-center gap-2"
+                      >
+                         {rsvpLoading === event.id ? <Loader2 className="animate-spin w-4 h-4"/> : 'Confirm Attendance'}
+                      </button>
+                      <button
+                        onClick={() => handleShare(event)}
+                        className="p-3 bg-slate-50 text-slate-400 rounded-xl hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                        title="Share event"
+                      >
+                        <Share2 className="w-4 h-4"/>
+                      </button>
+                   </div>
+                </div>
+             </div>
+          ))}
+       </div>
+
+       {/* 4. PAST EVENTS GALLERY */}
+       <div className="bg-slate-50 rounded-[2.5rem] p-10 border border-slate-100">
+          <div className="flex justify-between items-end mb-8">
+             <div>
+                <h3 className="text-2xl font-black text-slate-900">Past Events Gallery</h3>
+                <p className="text-slate-400 text-sm font-medium">Relive the memories from our community events.</p>
+             </div>
+             <button className="hidden md:flex items-center gap-2 text-sm font-bold text-blue-600 hover:underline">
+               View All <ImageIcon className="w-4 h-4"/>
+             </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {pastEvents.map(p => (
+              <div key={p.id} className="group relative aspect-[4/3] bg-slate-200 rounded-3xl overflow-hidden cursor-pointer shadow-sm hover:shadow-xl transition-all duration-500">
+                 <img src={p.img} className="w-full h-full object-cover group-hover:scale-110 transition-all duration-700" alt={p.title} />
+                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-500" />
+                 <div className="absolute bottom-0 left-0 right-0 p-5 translate-y-4 group-hover:translate-y-0 opacity-0 group-hover:opacity-100 transition-all duration-500">
+                    <span className="inline-block bg-blue-600 text-white text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-full mb-2">{p.category}</span>
+                    <p className="text-white text-sm font-black leading-tight">{p.title}</p>
+                    <div className="flex items-center gap-3 mt-2 text-white/70 text-[10px] font-bold">
+                       <span className="flex items-center gap-1"><Calendar className="w-3 h-3"/> {p.date}</span>
+                       <span className="flex items-center gap-1"><Users className="w-3 h-3"/> {p.attendees} attended</span>
+                    </div>
+                 </div>
+              </div>
+            ))}
+          </div>
+       </div>
+
+       {/* ADD EVENT MODAL */}
+       {isAddEventOpen && (
+         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
+           <div className="bg-white w-full max-w-lg rounded-[2.5rem] shadow-2xl overflow-hidden animate-in zoom-in-95">
+             {/* Modal Header */}
+             <div className="p-8 border-b border-slate-100 flex justify-between items-center">
+               <div>
+                 <h3 className="text-2xl font-black text-slate-900">Create New Event</h3>
+                 <p className="text-slate-400 text-sm font-medium mt-1">Share an event with the alumni community</p>
+               </div>
+               <button onClick={() => setIsAddEventOpen(false)} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
+                 <X className="w-5 h-5 text-slate-400"/>
+               </button>
+             </div>
+
+             {/* Modal Form */}
+             <form onSubmit={handleAddEvent} className="p-8 space-y-4">
+               <div>
+                 <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Event Title</label>
+                 <input
+                   required
+                   value={eventForm.title}
+                   placeholder="e.g. Grand Alumni Homecoming 2026"
+                   className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none font-bold text-slate-900 placeholder:text-slate-300"
+                   onChange={e => setEventForm({...eventForm, title: e.target.value})}
+                 />
+               </div>
+
+               <div>
+                 <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Description</label>
+                 <textarea
+                   value={eventForm.description}
+                   placeholder="Tell alumni what this event is about..."
+                   rows={3}
+                   className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none font-bold text-slate-900 placeholder:text-slate-300 resize-none"
+                   onChange={e => setEventForm({...eventForm, description: e.target.value})}
+                 />
+               </div>
+
+               <div className="grid grid-cols-2 gap-4">
+                 <div>
+                   <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Date & Time</label>
+                   <input
+                     required
+                     type="datetime-local"
+                     value={eventForm.date}
+                     className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none font-bold text-slate-900"
+                     onChange={e => setEventForm({...eventForm, date: e.target.value})}
+                   />
+                 </div>
+                 <div>
+                   <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Category</label>
+                   <select
+                     value={eventForm.category}
+                     className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none font-bold text-slate-900"
+                     onChange={e => setEventForm({...eventForm, category: e.target.value})}
+                   >
+                     <option value="Reunions">Reunions</option>
+                     <option value="Webinars">Webinars</option>
+                     <option value="Sports">Sports</option>
+                     <option value="Career Fairs">Career Fairs</option>
+                   </select>
+                 </div>
+               </div>
+
+               <div>
+                 <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Location / Virtual Link</label>
+                 <input
+                   required
+                   value={eventForm.location}
+                   placeholder="e.g. School Gymnasium or Zoom link"
+                   className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none font-bold text-slate-900 placeholder:text-slate-300"
+                   onChange={e => setEventForm({...eventForm, location: e.target.value})}
+                 />
+               </div>
+
+               <div>
+                 <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Cover Image URL</label>
+                 <input
+                   value={eventForm.image_url}
+                   placeholder="https://images.unsplash.com/..."
+                   className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none font-bold text-slate-900 placeholder:text-slate-300"
+                   onChange={e => setEventForm({...eventForm, image_url: e.target.value})}
+                 />
+               </div>
+
+               <div className="flex gap-3 pt-2">
+                 <button
+                   type="button"
+                   onClick={() => setIsAddEventOpen(false)}
+                   className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-2xl font-black text-sm hover:bg-slate-200 transition-all"
+                 >
+                   Cancel
+                 </button>
+                 <button
+                   type="submit"
+                   disabled={addEventLoading}
+                   className="flex-[2] py-4 bg-blue-600 text-white rounded-2xl font-black text-sm shadow-xl hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
+                 >
+                   {addEventLoading ? <Loader2 className="animate-spin w-5 h-5"/> : <><Plus className="w-5 h-5"/> Publish Event</>}
+                 </button>
+               </div>
+             </form>
+           </div>
+         </div>
+       )}
     </div>
+
   );
 };
 
