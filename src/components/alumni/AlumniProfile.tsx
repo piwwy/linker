@@ -1,470 +1,417 @@
-// src/pages/alumni/AlumniProfile.tsx
-// PROFILE PAGE FOR ALUMNI - View and Update Personal Information
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../services/supabaseClient';
-import { 
-  User, Mail, Phone, MapPin, Calendar, GraduationCap, Briefcase,
-  Building2, Linkedin, Edit3, Save, X, Camera, ArrowLeft, Shield,
-  CheckCircle, Clock, AlertCircle, ChevronRight, Award, FileText
+import { useToast } from '../../context/ToastContext';
+import {
+  User, MapPin, Briefcase, GraduationCap, Mail, Phone,
+  Edit2, Save, X, Linkedin, Globe, Camera, Plus,
+  Building2, Calendar
 } from 'lucide-react';
 
-interface ProfileData {
-  id: string;
-  first_name: string;
-  last_name: string;
-  middle_name?: string;
-  suffix?: string;
-  email: string;
-  mobile_number: string;
-  birthday?: string;
-  address?: string;
-  batch_year: string;
-  course: string;
-  student_id?: string;
-  avatar_url?: string;
-  status: string;
-  // Employment info
-  current_employer?: string;
-  job_title?: string;
-  employment_status?: string;
-  linkedin_url?: string;
-}
+// Placeholder for a cover photo - in a real app, you'd allow uploading this
+const DefaultCoverPhoto = "https://images.unsplash.com/photo-1579546929518-9e396f3cc809?w=1200&auto=format&fit=crop&q=60&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTJ8fGdyYWRpZW50JTIwYmFubmVyfGVufDB8fDB8fHww";
 
-const AlumniProfile: React.FC = () => {
-  const { user } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+const AlumniProfile = () => {
+  const { user, refreshProfile } = useAuth();
+  const { showToast } = useToast();
+  const [loading, setLoading] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  const [profile, setProfile] = useState<ProfileData | null>(null);
-  const [editData, setEditData] = useState<Partial<ProfileData>>({});
+
+  // Main Profile State
+  const [profile, setProfile] = useState<any>({
+    headline: '',
+    location: '',
+    about: '',
+    skills: [],
+    linkedin_url: '',
+    portfolio_url: '',
+    phone: '',
+    batch_year: '',
+    employment_status: 'employed',
+    current_company: '',
+    current_position: ''
+  });
+
+  // Related Data States
+  const [experiences, setExperiences] = useState<any[]>([]);
+  const [education, setEducation] = useState<any[]>([]);
 
   useEffect(() => {
-    fetchProfile();
+    if (user) fetchProfileData();
   }, [user]);
 
-  const fetchProfile = async () => {
-    if (!user?.id) return;
-    
+  const fetchProfileData = async () => {
     try {
-      const { data, error } = await supabase
-        .from('profiles')
+      setLoading(true);
+      // 1. Fetch Main Profile
+      const { data: profileData, error: profileError } = await supabase
+        .from('alumni_profiles')
         .select('*')
-        .eq('id', user.id)
+        .eq('id', user?.id)
         .single();
 
-      if (error) throw error;
-      setProfile(data);
-      setEditData(data);
-    } catch (error) {
-      console.error('Error fetching profile:', error);
-      // Use mock data for demo
-      const mockProfile: ProfileData = {
-        id: user.id,
-        first_name: user.name?.split(' ')[0] || 'Juan',
-        last_name: user.name?.split(' ')[1] || 'Dela Cruz',
-        email: user.email || 'juan@email.com',
-        mobile_number: '09123456789',
-        birthday: '1998-05-15',
-        address: 'Quezon City, Metro Manila',
-        batch_year: '2020',
-        course: 'BS Computer Science',
-        student_id: '2016-00001',
-        status: 'verified',
-        current_employer: 'Tech Company Inc.',
-        job_title: 'Software Developer',
-        employment_status: 'employed',
-        linkedin_url: 'linkedin.com/in/juandelacruz'
-      };
-      setProfile(mockProfile);
-      setEditData(mockProfile);
+      if (profileError && profileError.code !== 'PGRST116') throw profileError;
+      if (profileData) setProfile(profileData);
+
+      // 2. Fetch Experiences
+      const { data: expData, error: expError } = await supabase
+        .from('alumni_experience')
+        .select('*')
+        .eq('alumni_id', user?.id)
+        .order('start_date', { ascending: false });
+
+      if (expError) throw expError;
+      setExperiences(expData || []);
+
+      // 3. Fetch Education
+      const { data: eduData, error: eduError } = await supabase
+        .from('alumni_education')
+        .select('*')
+        .eq('alumni_id', user?.id)
+        .order('start_year', { ascending: false });
+
+      if (eduError) throw eduError;
+      setEducation(eduData || []);
+
+    } catch (error: any) {
+      showToast({ title: 'Error', message: error.message, type: 'error' });
     } finally {
       setLoading(false);
     }
   };
 
   const handleSave = async () => {
-    setSaving(true);
     try {
-      // In production, save to Supabase
-      // const { error } = await supabase.from('profiles').update(editData).eq('id', user?.id);
+      setLoading(true);
       
-      // For demo, just update local state
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      setProfile(editData as ProfileData);
+      // Update main profile
+      const { error: profileError } = await supabase
+        .from('alumni_profiles')
+        .upsert({
+          id: user?.id,
+          ...profile,
+          updated_at: new Date().toISOString(),
+        });
+
+      if (profileError) throw profileError;
+
+      // NOTE: In a full implementation, you would also handle saving/updating 
+      // experiences and education arrays here, likely needing separate logic 
+      // to handle new vs updated entries.
+
+      await refreshProfile();
+      showToast({ title: 'Success', message: 'Profile updated successfully', type: 'success' });
       setIsEditing(false);
-      alert('Profile updated successfully!');
-    } catch (error) {
-      console.error('Error saving profile:', error);
-      alert('Error saving profile. Please try again.');
+    } catch (error: any) {
+      showToast({ title: 'Error', message: error.message, type: 'error' });
     } finally {
-      setSaving(false);
+      setLoading(false);
     }
   };
 
-  const handleCancel = () => {
-    setEditData(profile || {});
-    setIsEditing(false);
-  };
+   // Reusable Input Component for cleaner code
+   const EditableInput = ({ label, value, field, type = "text", as = "input" }: any) => {
+    if (!isEditing) {
+        if (!value) return null; // Don't show empty fields in view mode
+        return (
+            <div className="mb-4">
+                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">{label}</h4>
+                <p className="text-gray-800 font-medium whitespace-pre-wrap">{value}</p>
+            </div>
+        );
+    }
 
-  const handleInputChange = (field: keyof ProfileData, value: string) => {
-    setEditData(prev => ({ ...prev, [field]: value }));
-  };
-
-  const statusConfig: Record<string, { label: string; color: string; icon: React.ElementType }> = {
-    verified: { label: 'Verified Alumni', color: 'bg-emerald-100 text-emerald-700', icon: CheckCircle },
-    pending_approval: { label: 'Pending Verification', color: 'bg-amber-100 text-amber-700', icon: Clock },
-    rejected: { label: 'Verification Failed', color: 'bg-red-100 text-red-700', icon: AlertCircle }
-  };
-
-  if (loading) {
+    const Component = as;
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+      <div className="mb-4">
+        <label className="block text-xs font-bold text-gray-700 uppercase mb-1">{label}</label>
+        <Component
+          type={type}
+          value={value || ''}
+          onChange={(e: any) => setProfile({ ...profile, [field]: e.target.value })}
+          className={`w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all ${as === 'textarea' ? 'min-h-[120px]' : ''}`}
+          placeholder={`Add ${label.toLowerCase()}...`}
+        />
       </div>
     );
+  };
+
+  if (loading && !profile.id) {
+      return <div className="min-h-screen flex items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div></div>;
   }
 
-  const currentStatus = statusConfig[profile?.status || 'pending_approval'];
-  const StatusIcon = currentStatus.icon;
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50/30">
-      
-      {/* Header */}
-      <div className="bg-gradient-to-r from-slate-800 via-slate-900 to-blue-900 text-white">
-        <div className="max-w-5xl mx-auto px-6 py-8">
-          <Link to="/alumni/dashboard" className="inline-flex items-center gap-2 text-blue-200 hover:text-white mb-6 text-sm">
-            <ArrowLeft className="w-4 h-4" /> Back to Dashboard
-          </Link>
-          
-          <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
-            {/* Avatar */}
-            <div className="relative">
-              <img 
-                src={profile?.avatar_url || `https://ui-avatars.com/api/?name=${profile?.first_name}+${profile?.last_name}&background=6366f1&color=fff&size=128`}
-                alt="Profile"
-                className="w-28 h-28 rounded-2xl border-4 border-white/20 shadow-xl object-cover"
-              />
-              {isEditing && (
-                <button className="absolute bottom-0 right-0 p-2 bg-blue-600 rounded-xl shadow-lg hover:bg-blue-700 transition-colors">
-                  <Camera className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-            
-            {/* Basic Info */}
-            <div className="flex-1">
-              <div className="flex items-center gap-3 mb-2">
-                <h1 className="text-3xl font-bold">
-                  {profile?.first_name} {profile?.middle_name} {profile?.last_name} {profile?.suffix}
-                </h1>
-                <span className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1 ${currentStatus.color}`}>
-                  <StatusIcon className="w-3.5 h-3.5" />
-                  {currentStatus.label}
-                </span>
-              </div>
-              <p className="text-blue-200 flex items-center gap-2">
-                <GraduationCap className="w-4 h-4" />
-                {profile?.course} • Batch {profile?.batch_year}
-              </p>
-              {profile?.student_id && (
-                <p className="text-blue-300 text-sm mt-1 font-mono">Student ID: {profile?.student_id}</p>
-              )}
-            </div>
-            
-            {/* Edit Button */}
-            <div>
-              {!isEditing ? (
-                <button 
-                  onClick={() => setIsEditing(true)}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-white/10 hover:bg-white/20 rounded-xl transition font-medium"
-                >
-                  <Edit3 className="w-4 h-4" /> Edit Profile
-                </button>
-              ) : (
-                <div className="flex gap-2">
-                  <button 
-                    onClick={handleCancel}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 rounded-xl transition"
-                  >
-                    <X className="w-4 h-4" /> Cancel
-                  </button>
-                  <button 
-                    onClick={handleSave}
-                    disabled={saving}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 rounded-xl transition font-medium disabled:opacity-50"
-                  >
-                    {saving ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                        Saving...
-                      </>
-                    ) : (
-                      <>
-                        <Save className="w-4 h-4" /> Save Changes
-                      </>
-                    )}
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+    <div className="min-h-screen bg-gray-50/50 pb-20 pt-16">
+      {/* ================= HEADER BANNER (LinkedIn Style) ================= */}
+      <div className="relative h-48 md:h-64 bg-gray-200 w-full">
+          <img 
+              src={DefaultCoverPhoto} 
+              alt="Cover" 
+              className="w-full h-full object-cover"
+          />
+           {isEditing && (
+              <button className="absolute top-4 right-4 bg-white/80 hover:bg-white p-2 rounded-full text-gray-700 shadow-sm transition-all">
+                  <Camera className="w-5 h-5" />
+              </button>
+           )}
       </div>
 
-      {/* Content */}
-      <div className="max-w-5xl mx-auto px-6 py-8">
-        <div className="grid lg:grid-cols-3 gap-6">
-          
-          {/* Main Content */}
-          <div className="lg:col-span-2 space-y-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative -mt-24 z-10">
+        
+        {/* ================= MAIN GRID LAYOUT ================= */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+          {/* ================= LEFT COLUMN (Sidebar - The Identity Card) ================= */}
+          <div className="lg:col-span-1 space-y-6">
             
-            {/* Personal Information */}
-            <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-              <div className="p-5 border-b border-gray-100 flex items-center gap-2">
-                <User className="w-5 h-5 text-blue-600" />
-                <h2 className="font-bold text-gray-900">Personal Information</h2>
-              </div>
-              
-              <div className="p-5 grid md:grid-cols-2 gap-4">
+            {/* --- MAIN PROFILE CARD --- */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden p-6 relative">
+                 {/* Edit/Save Buttons Positioned Absolutely on the Card */}
+                 <div className="absolute top-4 right-4 z-20">
+                    {isEditing ? (
+                        <div className="flex items-center gap-2 bg-white p-1 rounded-full shadow-sm border border-gray-100">
+                            <button onClick={handleSave} disabled={loading} className="p-2 bg-blue-100 text-blue-600 rounded-full hover:bg-blue-200 transition-all">
+                                <Save className="w-5 h-5" />
+                            </button>
+                            <button onClick={() => setIsEditing(false)} className="p-2 bg-gray-100 text-gray-500 rounded-full hover:bg-gray-200 transition-all">
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                    ) : (
+                        <button onClick={() => setIsEditing(true)} className="p-2 bg-white text-blue-600 rounded-full hover:bg-blue-50 shadow-sm border border-gray-100 transition-all">
+                            <Edit2 className="w-5 h-5" />
+                        </button>
+                    )}
+                </div>
+
+              <div className="flex flex-col">
+                {/* Profile Picture overlapping banner */}
+                <div className="relative -mt-16 mb-4 self-start">
+                  <img
+                    src={user?.profile_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || 'User')}&background=0D8ABC&color=fff`}
+                    alt={user?.name}
+                    className="w-32 h-32 rounded-full border-4 border-white shadow-md object-cover"
+                  />
+                   {isEditing && (
+                      <button className="absolute bottom-1 right-1 bg-blue-600 text-white p-2 rounded-full hover:bg-blue-700 shadow-sm transition-all">
+                          <Camera className="w-4 h-4" />
+                      </button>
+                   )}
+                </div>
+
+                {/* Identity Info */}
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 uppercase mb-1">First Name</label>
+                  <h1 className="text-2xl md:text-3xl font-black text-gray-900 leading-tight">{user?.name}</h1>
+                  
                   {isEditing ? (
-                    <input 
-                      type="text"
-                      value={editData.first_name || ''}
-                      onChange={(e) => handleInputChange('first_name', e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
+                      <div className="mt-3 space-y-3">
+                           <input
+                              type="text"
+                              value={profile.headline || ''}
+                              onChange={(e) => setProfile({ ...profile, headline: e.target.value })}
+                              className="w-full p-2 border border-gray-300 rounded-lg text-sm"
+                              placeholder="Your professional headline (e.g., Senior Engineer at Google)"
+                           />
+                           <div className="flex gap-2">
+                              <input
+                                  type="text"
+                                  value={profile.current_position || ''}
+                                  onChange={(e) => setProfile({ ...profile, current_position: e.target.value })}
+                                  className="w-1/2 p-2 border border-gray-300 rounded-lg text-sm"
+                                  placeholder="Current Position"
+                              />
+                              <input
+                                  type="text"
+                                  value={profile.current_company || ''}
+                                  onChange={(e) => setProfile({ ...profile, current_company: e.target.value })}
+                                  className="w-1/2 p-2 border border-gray-300 rounded-lg text-sm"
+                                  placeholder="Current Company"
+                              />
+                           </div>
+                           <div className="flex gap-2">
+                              <input
+                                  type="text"
+                                  value={profile.location || ''}
+                                  onChange={(e) => setProfile({ ...profile, location: e.target.value })}
+                                  className="w-1/2 p-2 border border-gray-300 rounded-lg text-sm"
+                                  placeholder="City, Country"
+                              />
+                              <input
+                                  type="text"
+                                  value={profile.batch_year || ''}
+                                  onChange={(e) => setProfile({ ...profile, batch_year: e.target.value })}
+                                  className="w-1/2 p-2 border border-gray-300 rounded-lg text-sm"
+                                  placeholder="Batch Year"
+                              />
+                           </div>
+                      </div>
                   ) : (
-                    <p className="font-medium text-gray-900">{profile?.first_name}</p>
+                      <>
+                          {profile.headline && <p className="text-lg text-gray-700 font-medium mt-1">{profile.headline}</p>}
+                          {profile.current_position && profile.current_company && (
+                              <p className="text-gray-600 flex items-center gap-1 mt-2">
+                                  <Briefcase className="w-4 h-4" /> {profile.current_position} at {profile.current_company}
+                              </p>
+                          )}
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 text-gray-500 text-sm font-medium">
+                              {profile.location && (
+                                  <span className="flex items-center gap-1"><MapPin className="w-4 h-4 text-gray-400" />{profile.location}</span>
+                              )}
+                              {profile.batch_year && (
+                                  <span className="flex items-center gap-1"><GraduationCap className="w-4 h-4 text-gray-400" />Batch {profile.batch_year}</span>
+                              )}
+                          </div>
+                      </>
                   )}
-                </div>
-                
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 uppercase mb-1">Last Name</label>
-                  {isEditing ? (
-                    <input 
-                      type="text"
-                      value={editData.last_name || ''}
-                      onChange={(e) => handleInputChange('last_name', e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  ) : (
-                    <p className="font-medium text-gray-900">{profile?.last_name}</p>
-                  )}
-                </div>
-                
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 uppercase mb-1">Email Address</label>
-                  <div className="flex items-center gap-2">
-                    <Mail className="w-4 h-4 text-gray-400" />
-                    {isEditing ? (
-                      <input 
-                        type="email"
-                        value={editData.email || ''}
-                        onChange={(e) => handleInputChange('email', e.target.value)}
-                        className="flex-1 px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    ) : (
-                      <p className="font-medium text-gray-900">{profile?.email}</p>
-                    )}
-                  </div>
-                </div>
-                
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 uppercase mb-1">Mobile Number</label>
-                  <div className="flex items-center gap-2">
-                    <Phone className="w-4 h-4 text-gray-400" />
-                    {isEditing ? (
-                      <input 
-                        type="tel"
-                        value={editData.mobile_number || ''}
-                        onChange={(e) => handleInputChange('mobile_number', e.target.value)}
-                        className="flex-1 px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    ) : (
-                      <p className="font-medium text-gray-900">{profile?.mobile_number}</p>
-                    )}
-                  </div>
-                </div>
-                
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 uppercase mb-1">Birthday</label>
-                  <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-gray-400" />
-                    {isEditing ? (
-                      <input 
-                        type="date"
-                        value={editData.birthday || ''}
-                        onChange={(e) => handleInputChange('birthday', e.target.value)}
-                        className="flex-1 px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    ) : (
-                      <p className="font-medium text-gray-900">
-                        {profile?.birthday ? new Date(profile.birthday).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Not set'}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-medium text-gray-500 uppercase mb-1">Address</label>
-                  <div className="flex items-center gap-2">
-                    <MapPin className="w-4 h-4 text-gray-400" />
-                    {isEditing ? (
-                      <input 
-                        type="text"
-                        value={editData.address || ''}
-                        onChange={(e) => handleInputChange('address', e.target.value)}
-                        className="flex-1 px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        placeholder="City, Province"
-                      />
-                    ) : (
-                      <p className="font-medium text-gray-900">{profile?.address || 'Not set'}</p>
-                    )}
+
+                  {/* Action Buttons */}
+                  <div className="flex gap-3 mt-6">
+                      <button className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-full font-bold hover:bg-blue-700 transition-all">
+                          Connect
+                      </button>
+                      <button className="flex-1 bg-white text-blue-600 border-2 border-blue-600 py-2 px-4 rounded-full font-bold hover:bg-blue-50 transition-all">
+                          Message
+                      </button>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Employment Information */}
-            <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-              <div className="p-5 border-b border-gray-100 flex items-center gap-2">
-                <Briefcase className="w-5 h-5 text-emerald-600" />
-                <h2 className="font-bold text-gray-900">Employment Information</h2>
-              </div>
-              
-              <div className="p-5 grid md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 uppercase mb-1">Employment Status</label>
-                  {isEditing ? (
-                    <select 
-                      value={editData.employment_status || ''}
-                      onChange={(e) => handleInputChange('employment_status', e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="">Select status</option>
-                      <option value="employed">Employed</option>
-                      <option value="self-employed">Self-Employed</option>
-                      <option value="unemployed">Unemployed</option>
-                      <option value="freelance">Freelance</option>
-                      <option value="student">Further Studies</option>
-                    </select>
-                  ) : (
-                    <p className="font-medium text-gray-900 capitalize">{profile?.employment_status || 'Not set'}</p>
-                  )}
-                </div>
-                
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 uppercase mb-1">Job Title</label>
-                  <div className="flex items-center gap-2">
-                    <Award className="w-4 h-4 text-gray-400" />
-                    {isEditing ? (
-                      <input 
-                        type="text"
-                        value={editData.job_title || ''}
-                        onChange={(e) => handleInputChange('job_title', e.target.value)}
-                        className="flex-1 px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        placeholder="e.g., Software Engineer"
-                      />
-                    ) : (
-                      <p className="font-medium text-gray-900">{profile?.job_title || 'Not set'}</p>
-                    )}
-                  </div>
-                </div>
-                
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 uppercase mb-1">Company/Employer</label>
-                  <div className="flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-gray-400" />
-                    {isEditing ? (
-                      <input 
-                        type="text"
-                        value={editData.current_employer || ''}
-                        onChange={(e) => handleInputChange('current_employer', e.target.value)}
-                        className="flex-1 px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        placeholder="Company name"
-                      />
-                    ) : (
-                      <p className="font-medium text-gray-900">{profile?.current_employer || 'Not set'}</p>
-                    )}
-                  </div>
-                </div>
-                
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 uppercase mb-1">LinkedIn Profile</label>
-                  <div className="flex items-center gap-2">
-                    <Linkedin className="w-4 h-4 text-gray-400" />
-                    {isEditing ? (
-                      <input 
-                        type="url"
-                        value={editData.linkedin_url || ''}
-                        onChange={(e) => handleInputChange('linkedin_url', e.target.value)}
-                        className="flex-1 px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        placeholder="linkedin.com/in/yourprofile"
-                      />
-                    ) : (
-                      <p className="font-medium text-gray-900">{profile?.linkedin_url || 'Not set'}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
+             {/* --- CONTACT & SOCIAL CARD --- */}
+             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                 <h3 className="text-lg font-bold text-gray-900 mb-4">Contact Info</h3>
+                 <div className="space-y-3">
+                     <div className="flex items-center gap-3 text-gray-700">
+                         <div className="bg-gray-100 p-2 rounded-full"><Mail className="w-4 h-4" /></div>
+                         <span className="text-sm font-medium truncate">{user?.email}</span>
+                     </div>
+                     
+                     <EditableInput label="Phone" value={profile.phone} field="phone" />
+                     <EditableInput label="LinkedIn" value={profile.linkedin_url} field="linkedin_url" />
+                     <EditableInput label="Portfolio" value={profile.portfolio_url} field="portfolio_url" />
+
+                     {!isEditing && (
+                        <>
+                            {profile.phone && (
+                                <div className="flex items-center gap-3 text-gray-700">
+                                    <div className="bg-gray-100 p-2 rounded-full"><Phone className="w-4 h-4" /></div>
+                                    <span className="text-sm font-medium">{profile.phone}</span>
+                                </div>
+                            )}
+                             {profile.linkedin_url && (
+                                <a href={profile.linkedin_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-blue-600 hover:underline">
+                                    <div className="bg-blue-50 p-2 rounded-full"><Linkedin className="w-4 h-4" /></div>
+                                    <span className="text-sm font-bold">LinkedIn Profile</span>
+                                </a>
+                            )}
+                            {profile.portfolio_url && (
+                                <a href={profile.portfolio_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-blue-600 hover:underline">
+                                    <div className="bg-blue-50 p-2 rounded-full"><Globe className="w-4 h-4" /></div>
+                                    <span className="text-sm font-bold">Portfolio Website</span>
+                                </a>
+                            )}
+                        </>
+                     )}
+                 </div>
+             </div>
           </div>
 
-          {/* Sidebar */}
-          <div className="space-y-6">
+          {/* ================= RIGHT COLUMN (Main Content - The Story) ================= */}
+          <div className="lg:col-span-2 space-y-6">
             
-            {/* Quick Links */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-5">
-              <h3 className="font-bold text-gray-900 mb-4">Quick Actions</h3>
-              <div className="space-y-2">
-                {[
-                  { icon: FileText, label: 'Request Documents', link: '/alumni/documents/request' },
-                  { icon: Award, label: 'Get Certificates', link: '/alumni/certificates' },
-                  { icon: Shield, label: 'Account Settings', link: '/alumni/settings' },
-                ].map((item, idx) => (
-                  <Link
-                    key={idx}
-                    to={item.link}
-                    className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 transition-colors group"
-                  >
-                    <div className="p-2 bg-gray-100 rounded-lg group-hover:bg-blue-100 transition-colors">
-                      <item.icon className="w-4 h-4 text-gray-600 group-hover:text-blue-600" />
-                    </div>
-                    <span className="font-medium text-gray-700 group-hover:text-gray-900">{item.label}</span>
-                    <ChevronRight className="w-4 h-4 text-gray-400 ml-auto" />
-                  </Link>
-                ))}
+            {/* --- ABOUT SECTION (Upwork Style Header) --- */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 md:p-8">
+              <div className="flex justify-between items-center mb-4">
+                 <h2 className="text-xl font-black text-gray-900">About</h2>
+                 {!isEditing && (
+                    <button onClick={() => setIsEditing(true)} className="text-blue-600 hover:bg-blue-50 p-2 rounded-full">
+                        <Edit2 className="w-4 h-4"/>
+                    </button>
+                 )}
               </div>
+              <EditableInput label="" value={profile.about} field="about" as="textarea" />
+              {!isEditing && !profile.about && (
+                  <p className="text-gray-400 italic">Introduce yourself to the community...</p>
+              )}
             </div>
 
-            {/* Account Status */}
-            <div className="bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl p-5 text-white">
-              <h3 className="font-bold mb-3 flex items-center gap-2">
-                <Shield className="w-5 h-5" /> Account Status
-              </h3>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-blue-100 text-sm">Verification</span>
-                  <span className="flex items-center gap-1 text-sm font-medium">
-                    <CheckCircle className="w-4 h-4 text-emerald-300" />
-                    Verified
-                  </span>
+             {/* --- EXPERIENCE SECTION --- */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 md:p-8">
+                <div className="flex justify-between items-center mb-6">
+                    <h2 className="text-xl font-black text-gray-900">Experience</h2>
+                    <button className="text-blue-600 hover:bg-blue-50 p-2 rounded-full flex items-center gap-1 font-bold text-sm">
+                        <Plus className="w-4 h-4"/> Add
+                    </button>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-blue-100 text-sm">Profile</span>
-                  <span className="text-sm font-medium">85% Complete</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-blue-100 text-sm">Member Since</span>
-                  <span className="text-sm font-medium">Jan 2025</span>
-                </div>
-              </div>
+
+                {experiences.length === 0 ? (
+                    <p className="text-gray-400 italic">No experience listed yet.</p>
+                ) : (
+                    <div className="space-y-6 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:ml-[1.2rem] before:h-full before:w-0.5 before:bg-gray-200 before:bg-gradient-to-b before:from-gray-100 before:via-gray-200 before:to-gray-50">
+                        {experiences.map((exp) => (
+                            <div key={exp.id} className="relative flex items-start group">
+                                {/* Timeline Dot & Icon */}
+                                <div className="absolute flex items-center justify-center w-10 h-10 rounded-full bg-white border-2 border-blue-100 shadow-sm ml-0 md:-ml-1 z-10 group-hover:border-blue-300 transition-colors">
+                                    <Building2 className="w-5 h-5 text-blue-600" />
+                                </div>
+                                <div className="ml-12 md:ml-14 w-full">
+                                    <div className="flex justify-between items-start">
+                                        <div>
+                                            <h3 className="text-lg font-bold text-gray-900">{exp.position}</h3>
+                                            <p className="text-gray-700 font-medium">{exp.company}</p>
+                                        </div>
+                                        {isEditing && (
+                                            <button className="text-gray-400 hover:text-blue-600 p-1"><Edit2 className="w-4 h-4"/></button>
+                                        )}
+                                    </div>
+                                    <p className="text-sm text-gray-500 flex items-center gap-1 mt-1 font-medium">
+                                        <Calendar className="w-3 h-3" />
+                                        {new Date(exp.start_date).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - 
+                                        {exp.is_current ? ' Present' : new Date(exp.end_date).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                                    </p>
+                                    {exp.description && <p className="text-gray-600 mt-3 text-sm leading-relaxed bg-gray-50/50 p-3 rounded-xl">{exp.description}</p>}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
             </div>
+
+            {/* --- EDUCATION SECTION --- */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 md:p-8">
+                <div className="flex justify-between items-center mb-6">
+                    <h2 className="text-xl font-black text-gray-900">Education</h2>
+                     <button className="text-blue-600 hover:bg-blue-50 p-2 rounded-full flex items-center gap-1 font-bold text-sm">
+                        <Plus className="w-4 h-4"/> Add
+                    </button>
+                </div>
+                 {education.length === 0 ? (
+                    <p className="text-gray-400 italic">No education listed yet.</p>
+                ) : (
+                    <div className="space-y-6">
+                        {education.map((edu) => (
+                            <div key={edu.id} className="flex items-start gap-4">
+                                 <div className="bg-blue-50 p-3 rounded-xl">
+                                     <GraduationCap className="w-6 h-6 text-blue-600" />
+                                 </div>
+                                 <div className="flex-1 border-b border-gray-100 pb-6 last:border-0 last:pb-0">
+                                      <div className="flex justify-between items-start">
+                                         <div>
+                                             <h3 className="text-lg font-bold text-gray-900">{edu.institution}</h3>
+                                             <p className="text-gray-700">{edu.degree} {edu.field_of_study && `in ${edu.field_of_study}`}</p>
+                                         </div>
+                                         {isEditing && (
+                                            <button className="text-gray-400 hover:text-blue-600 p-1"><Edit2 className="w-4 h-4"/></button>
+                                         )}
+                                      </div>
+                                     <p className="text-sm text-gray-500 mt-1 font-medium">{edu.start_year} - {edu.end_year}</p>
+                                 </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+
           </div>
         </div>
       </div>

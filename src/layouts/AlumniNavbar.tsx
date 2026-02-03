@@ -50,13 +50,13 @@ const AlumniNavbar: React.FC = () => {
               <input
                 type="text"
                 placeholder="Search alumni, jobs, events..."
-                className="bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-full focus:ring-blue-500 focus:border-blue-500 block w-64 pl-10 p-2.5 transition-all focus:w-80"
+                className="bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-full focus:ring-blue-500 focus:border-blue-500 block max-w-[200px] pl-10 p-2.5 transition-all focus:w-80"
               />
             </div>
           </div>
           
           {/* CENTER: Navigation Links (Desktop) */}
-          <div className="hidden lg:flex lg:gap-1 xl:gap-2 items-center">
+          <div className="hidden lg:flex min-w-[70px] lg:gap-1 xl:gap-2 items-center">
             {navLinks.map((link) => (
               <Link
                 key={link.name}

@@ -39,6 +39,13 @@ useEffect(() => {
     const { data: campData } = await supabase.from('donation_campaigns').select('*').eq('status', 'active').limit(2);
     setCampaigns(campData || []);
     setLoadingCampaigns(false);
+
+    const { data: profData } = await supabase
+  .from('alumni_profiles')
+  .select('*')
+  .eq('id', user?.id)
+  .single();
+setAlumniProfile(profData);
   };
 
   fetchData();
@@ -48,6 +55,7 @@ useEffect(() => {
     { id: 1, title: 'Grand Alumni Homecoming 2026', date: 'Dec 15, 2026', type: 'Reunion' },
     { id: 2, title: 'Tech Career Fair', date: 'Oct 20, 2026', type: 'Career' }
   ];
+ 
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-8 animate-in fade-in duration-500">

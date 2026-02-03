@@ -37,6 +37,7 @@ import MasterListUpload from './pages/admin/MasterListUpload';
 import AlumniDirectory from './pages/alumni/AlumniDirectory';
 import AlumniCommunity from './pages/alumni/AlumniCommunity';
 import AlumniResources from './pages/alumni/AlumniResources'; 
+import AlumniProfile from './components/alumni/AlumniProfile';
 
 // alumni
 import AlumniDonations from './pages/alumni/AlumniDonations';
@@ -235,7 +236,7 @@ function AppRoutes() {
     <AlumniLayout> 
       <Routes>
         <Route path="dashboard" element={<AlumniDashboard />} />
-        <Route path="profile" element={<ModulePlaceholder title="My Profile" module="Alumni" />} />
+        <Route path="profile" element={<AlumniProfile />} />
         
         <Route path="settings" element={<ModulePlaceholder title="Account Settings" module="Alumni" />} />
         <Route path="jobs" element={<ModulePlaceholder title="Job Opportunities" module="Alumni" />} />
