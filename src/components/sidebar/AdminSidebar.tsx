@@ -152,7 +152,7 @@ const AdminSidebar: React.FC = () => {
               collapsed ? "w-0 opacity-0" : "w-40 opacity-100"
             }`}>
               <h1 className="text-sm font-extrabold text-gray-800 tracking-tight leading-none">AMS ADMIN</h1>
-              <p className="text-[10px] font-medium text-gray-400 uppercase tracking-wider mt-0.5">Management</p>
+              <p className="text-[10px] font-medium text-gray-400 uppercase tracking-wider mt-0.5">Alumni Management System </p>
             </div>
           </div>
         </div>

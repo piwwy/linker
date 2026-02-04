@@ -7,7 +7,8 @@ import {
    Heart,  DollarSign, Users, CheckCircle,
    Send, X, ArrowLeft, Sparkles, 
 } from 'lucide-react';
-
+// TAMA (Pareho sa format ng ibang files mo)
+import { supabase } from '../../services/supabaseClient';
 // Types
 interface Job {
   id: string;
@@ -37,85 +38,28 @@ const AlumniJobs: React.FC = () => {
   const [applying, setApplying] = useState(false);
 
   // Sample jobs data - Replace with Supabase query later
-  const [jobs] = useState<Job[]>([
-    {
-      id: '1',
-      title: 'Software Engineer',
-      company: 'Tech Solutions Inc.',
-      location: 'Makati City',
-      type: 'Full-time',
-      salary_range: '₱50,000 - ₱80,000',
-      description: 'We are looking for a passionate Software Engineer to join our growing team. You will work on cutting-edge projects using modern technologies.',
-      requirements: ['3+ years experience in software development', 'Proficient in React, Node.js, or similar', 'Strong problem-solving skills', 'BS in Computer Science or related field'],
-      posted_date: '2025-01-28',
-      deadline: '2025-02-28',
-      is_featured: true,
-      applicants: 24,
-      posted_by: 'HR Department'
-    },
-    {
-      id: '2',
-      title: 'Marketing Manager',
-      company: 'Digital Brands PH',
-      location: 'BGC, Taguig',
-      type: 'Full-time',
-      salary_range: '₱60,000 - ₱90,000',
-      description: 'Lead our marketing team and drive brand awareness through innovative campaigns and strategies.',
-      requirements: ['5+ years marketing experience', 'Experience with digital marketing', 'Leadership skills', 'MBA preferred'],
-      posted_date: '2025-01-27',
-      deadline: '2025-02-20',
-      applicants: 18
-    },
-    {
-      id: '3',
-      title: 'Data Analyst',
-      company: 'Analytics Corp',
-      location: 'Remote',
-      type: 'Contract',
-      salary_range: '₱40,000 - ₱60,000',
-      description: 'Analyze complex datasets and provide actionable insights to drive business decisions.',
-      requirements: ['2+ years in data analysis', 'Proficient in SQL, Python', 'Experience with visualization tools', 'Strong analytical skills'],
-      posted_date: '2025-01-26',
-      applicants: 32
-    },
-    {
-      id: '4',
-      title: 'UI/UX Designer',
-      company: 'Creative Studio',
-      location: 'Ortigas Center',
-      type: 'Full-time',
-      salary_range: '₱45,000 - ₱70,000',
-      description: 'Create beautiful and intuitive user interfaces for web and mobile applications.',
-      requirements: ['3+ years UI/UX experience', 'Proficient in Figma, Adobe XD', 'Portfolio required', 'Understanding of user research'],
-      posted_date: '2025-01-25',
-      is_featured: true,
-      applicants: 15
-    },
-    {
-      id: '5',
-      title: 'Accountant',
-      company: 'Finance Pro Inc.',
-      location: 'Quezon City',
-      type: 'Full-time',
-      salary_range: '₱35,000 - ₱50,000',
-      description: 'Handle financial records, prepare reports, and ensure compliance with regulations.',
-      requirements: ['CPA license preferred', '2+ years accounting experience', 'Proficient in accounting software', 'Attention to detail'],
-      posted_date: '2025-01-24',
-      applicants: 28
-    },
-    {
-      id: '6',
-      title: 'HR Intern',
-      company: 'PeopleFirst Corp',
-      location: 'Makati City',
-      type: 'Internship',
-      salary_range: '₱15,000 - ₱18,000',
-      description: 'Gain hands-on experience in human resources operations and recruitment.',
-      requirements: ['Currently enrolled or fresh graduate', 'HR or Psychology background', 'Good communication skills', 'Willing to learn'],
-      posted_date: '2025-01-23',
-      applicants: 45
+  // 1. Gawing dynamic ang jobs state
+const [jobs, setJobs] = useState<Job[]>([]);
+
+// 2. Idagdag ang useEffect para humugot sa database
+useEffect(() => {
+  const fetchJobs = async () => {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from('jobs') // Siguraduhing ito ang table name sa SQL
+      .select('*')
+      .eq('status', 'active')
+      .order('created_at', { ascending: false });
+
+    if (data) {
+      // I-map ang database fields sa frontend fields kung kailangan
+      setJobs(data);
     }
-  ]);
+    setLoading(false);
+  };
+
+  fetchJobs();
+}, []);
 
   useEffect(() => {
     const timer = setTimeout(() => setLoading(false), 800);

@@ -42,7 +42,6 @@ import AlumniProfile from './components/alumni/AlumniProfile';
 
 // alumni
 import AlumniDonations from './pages/alumni/AlumniDonations';
-
 // Idagdag mo ito sa mga imports
 import DonationManager from './pages/admin/DonationManager';
 // import DonationPortal from './pages/alumni/DonationPortal';
@@ -235,20 +234,25 @@ function AppRoutes() {
         <Route path="profile" element={<AlumniProfile />} />
         
         <Route path="settings" element={<ModulePlaceholder title="Account Settings" module="Alumni" />} />
-        <Route path="jobs" element={<ModulePlaceholder title="Job Opportunities" module="Alumni" />} />
+        <Route path="jobs" element={<AlumniJobs />} />
         <Route path="events" element={<AlumniEvents />} />
      
         <Route path="*" element={<Navigate to="/alumni/dashboard" replace />} />
 
 
-        {/* New Alumni Navbar Links */}
-        <Route path="directory" element={<AlumniDirectory />} />
-        <Route path="donations" element={<AlumniDonations />} />
-        
-<Route path="jobs" element={<AlumniJobs />} /> {/* Updated */}
 
-<Route path="forum" element={<AlumniCommunity />} />
-<Route path="resources" element={<AlumniResources />} />
+
+
+
+        {/* New Alumni Navbar Links */}
+
+          <Route path="directory" element={<AlumniDirectory />} />
+          <Route path="donations" element={<AlumniDonations />} />
+        
+          <Route path="jobs" element={<AlumniJobs />} /> {/* Updated */}
+
+          <Route path="forum" element={<AlumniCommunity />} />
+          <Route path="resources" element={<AlumniResources />} />
       </Routes>
     </AlumniLayout>
   </ProtectedRoute>

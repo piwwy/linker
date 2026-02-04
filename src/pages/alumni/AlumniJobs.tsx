@@ -1,9 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Briefcase, Building, Search, PlusCircle, Users } from 'lucide-react';
+import { supabase } from '@/services/supabaseClient';
 
 const AlumniJobs = () => {
   const [activeTab, setActiveTab] = useState('jobs');
-
+  const [jobs, setJobs] = useState<any[]>([]);
+useEffect(() => {
+  const fetchJobs = async () => {
+    // Kinukuha ang data mula sa bagong gawang 'jobs' table
+    const { data } = await supabase
+      .from('jobs')
+      .select('*')
+      .eq('status', 'active'); 
+    if (data) setJobs(data);
+  };
+  fetchJobs();
+}, []);
   return (
     <div className="space-y-6 animate-in fade-in">
       {/* Header */}
