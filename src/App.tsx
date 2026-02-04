@@ -4,7 +4,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import {
   Briefcase, 
   BarChart3, 
-  Calendar, 
+ 
   Megaphone, 
   FileText,
  
@@ -17,6 +17,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 // toast
 
 import { ToastProvider } from './context/ToastContext'; // <-- Import ToastProvider
+import { NotificationProvider } from './context/NotificationContext';
 
 // --- PUBLIC PAGES ---
 import LandingPage from './pages/LandingPage';
@@ -174,17 +175,8 @@ function AppRoutes() {
           />
         } />
 
-        {/* 5. Events Management */}
-        <Route path="events/calendar" element={
-          <AdminPageLayout 
-            title="Events Calendar" 
-            subtitle="Schedule homecoming and webinars"
-            icon={Calendar}
-            action={<button className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-bold">Create Event</button>}
-          />
-        } />
-        <Route path="events/calendar" element={<ManageEvents />} />
-
+      
+       
         {/* 6. Communication & Reports */}
         <Route path="communication/email" element={
           <AdminPageLayout 
@@ -200,10 +192,12 @@ function AppRoutes() {
             icon={FileText}
           />
         } />
+         <Route path="events/calendar" element={<ManageEvents />} />
+
         <Route path="reports" element={<ReportGenerator />} />
-<Route path="train-ai" element={<TrainAI />} />
-<Route path="collections" element={<DonationCollections />} />
-<Route path="audit-trail" element={<AuditTrail />} />
+        <Route path="train-ai" element={<TrainAI />} />
+        <Route path="collections" element={<DonationCollections />} />
+        <Route path="audit-trail" element={<AuditTrail />} />
 
         
 
@@ -252,7 +246,7 @@ function AppRoutes() {
         <Route path="donations" element={<AlumniDonations />} />
         
 <Route path="jobs" element={<AlumniJobs />} /> {/* Updated */}
-<Route path="events" element={<AlumniEvents />} /> {/* Updated */}
+
 <Route path="forum" element={<AlumniCommunity />} />
 <Route path="resources" element={<AlumniResources />} />
       </Routes>
@@ -270,7 +264,9 @@ function App() {
     <Router>
     <ToastProvider>
       <AuthProvider>
-        <AppRoutes />
+        <NotificationProvider>
+          <AppRoutes />
+        </NotificationProvider>
       </AuthProvider>
       </ToastProvider>
     </Router>

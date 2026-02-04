@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useAuth } from "../context/AuthContext";
-import { Search, Bell, X, Info, CheckCircle } from 'lucide-react';
+import { useNotifications } from "../context/NotificationContext";
+import { Search, Bell, X, Info, Calendar as CalendarIcon } from 'lucide-react';
 
 // Sidebar Imports
 import AdminSidebar from "../components/sidebar/AdminSidebar";
@@ -11,7 +12,8 @@ const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [showNotifications, setShowNotifications] = useState(false);
-  
+  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
+
   // Title Logic
   const getHeaderTitle = () => {
     switch (user?.role) {
@@ -22,12 +24,19 @@ const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
     }
   };
 
-  // Mock Notifications for Admin
-  const notifications = [
-    { id: 1, title: 'New Registration', msg: 'John Doe applied for verification.', time: '2m ago', icon: Info, color: 'text-blue-500' },
-    { id: 2, title: 'System Report', msg: 'Monthly analytics report is ready.', time: '1h ago', icon: CheckCircle, color: 'text-green-500' },
-    { id: 3, title: 'Job Approval', msg: 'New job post requires review.', time: '3h ago', icon: Info, color: 'text-orange-500' },
-  ];
+  const formatTimeAgo = (dateString: string): string => {
+    const now = new Date();
+    const date = new Date(dateString);
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return `${diffMins}m ago`;
+    const diffHours = Math.floor(diffMins / 60);
+    if (diffHours < 24) return `${diffHours}h ago`;
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return date.toLocaleDateString();
+  };
 
   return (
     <div className="flex h-screen bg-gray-50 text-gray-900 font-sans">
@@ -83,12 +92,16 @@ const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
              {/* NOTIFICATIONS */}
              <div className="relative">
-                <button 
+                <button
                   onClick={() => setShowNotifications(!showNotifications)}
                   className="p-2 text-gray-400 hover:bg-gray-100 hover:text-blue-600 rounded-full transition-colors relative"
                 >
                    <Bell className="w-5 h-5" />
-                   <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white"></span>
+                   {unreadCount > 0 && (
+                     <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] flex items-center justify-center bg-red-500 text-white text-[10px] font-bold rounded-full ring-2 ring-white">
+                       {unreadCount > 9 ? '9+' : unreadCount}
+                     </span>
+                   )}
                 </button>
 
                 {showNotifications && (
@@ -98,24 +111,37 @@ const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
                         <button onClick={() => setShowNotifications(false)}><X className="w-4 h-4 text-gray-400"/></button>
                      </div>
                      <div className="max-h-80 overflow-y-auto">
-                        {notifications.map(n => (
-                           <div key={n.id} className="px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-50 last:border-0 transition-colors">
+                        {notifications.length === 0 ? (
+                          <div className="px-4 py-8 text-center text-sm text-gray-400">No notifications yet.</div>
+                        ) : (
+                          notifications.map(n => (
+                           <div
+                             key={n.id}
+                             onClick={() => markAsRead(n.id)}
+                             className={`px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-50 last:border-0 transition-colors ${!n.is_read ? 'bg-blue-50/50' : ''}`}
+                           >
                               <div className="flex gap-3">
-                                 <div className={`mt-1 p-1.5 rounded-full bg-gray-100 ${n.color}`}>
-                                    <n.icon className="w-4 h-4" />
+                                 <div className={`mt-1 p-1.5 rounded-full ${n.type === 'event_reminder' ? 'bg-blue-100 text-blue-500' : 'bg-gray-100 text-gray-500'}`}>
+                                    {n.type === 'event_reminder' ? <CalendarIcon className="w-4 h-4" /> : <Info className="w-4 h-4" />}
                                  </div>
-                                 <div>
-                                    <p className="text-sm font-bold text-gray-800">{n.title}</p>
-                                    <p className="text-xs text-gray-500 mt-0.5">{n.msg}</p>
-                                    <p className="text-[10px] text-gray-400 mt-1">{n.time}</p>
+                                 <div className="flex-1 min-w-0">
+                                    <div className="flex items-center gap-2">
+                                      <p className="text-sm font-bold text-gray-800 truncate">{n.title}</p>
+                                      {!n.is_read && <span className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0"></span>}
+                                    </div>
+                                    <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{n.message}</p>
+                                    <p className="text-[10px] text-gray-400 mt-1">{formatTimeAgo(n.created_at)}</p>
                                  </div>
                               </div>
                            </div>
-                        ))}
+                          ))
+                        )}
                      </div>
-                     <div className="p-2 text-center border-t border-gray-50">
-                        <button className="text-xs font-bold text-blue-600 hover:text-blue-700">View All Activity</button>
-                     </div>
+                     {unreadCount > 0 && (
+                       <div className="p-2 text-center border-t border-gray-50">
+                          <button onClick={markAllAsRead} className="text-xs font-bold text-blue-600 hover:text-blue-700">Mark All as Read</button>
+                       </div>
+                     )}
                   </div>
                 )}
              </div>

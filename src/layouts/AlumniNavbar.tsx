@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from './../context/AuthContext';
-import { 
-  Briefcase, Calendar, Home, LogOut, 
-  Menu, X, Bell, ChevronDown, 
+import { useNotifications } from './../context/NotificationContext';
+import {
+  Briefcase, Calendar, Home, LogOut,
+  Menu, X, Bell, ChevronDown,
   Search, Users, MessageSquare, BookOpen, Settings,
-  Heart
+  Heart, Info, Calendar as CalendarIcon
 } from 'lucide-react';
 
 const AlumniNavbar: React.FC = () => {
@@ -13,6 +14,22 @@ const AlumniNavbar: React.FC = () => {
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
+
+  const formatTimeAgo = (dateString: string): string => {
+    const now = new Date();
+    const date = new Date(dateString);
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return `${diffMins}m ago`;
+    const diffHours = Math.floor(diffMins / 60);
+    if (diffHours < 24) return `${diffHours}h ago`;
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return date.toLocaleDateString();
+  };
 
   // Updated Navigation Links based on Best Practices
  const navLinks = [
@@ -77,10 +94,60 @@ const AlumniNavbar: React.FC = () => {
           <div className="flex items-center gap-2 md:gap-4">
             
             {/* Notification Bell */}
-            <button className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full relative transition-colors">
-              <Bell className="h-5 w-5" />
-              <span className="absolute top-2 right-2 block h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
-            </button>
+            <div className="relative">
+              <button
+                onClick={() => setShowNotifications(!showNotifications)}
+                className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full relative transition-colors"
+              >
+                <Bell className="h-5 w-5" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] flex items-center justify-center bg-red-500 text-white text-[10px] font-bold rounded-full ring-2 ring-white">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {showNotifications && (
+                <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden z-50 animate-in fade-in zoom-in-95 origin-top-right">
+                  <div className="px-4 py-3 border-b border-gray-50 flex justify-between items-center bg-gray-50/50">
+                    <h3 className="text-sm font-bold text-gray-800">Notifications</h3>
+                    <button onClick={() => setShowNotifications(false)}><X className="w-4 h-4 text-gray-400" /></button>
+                  </div>
+                  <div className="max-h-80 overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <div className="px-4 py-8 text-center text-sm text-gray-400">No notifications yet.</div>
+                    ) : (
+                      notifications.map(n => (
+                        <div
+                          key={n.id}
+                          onClick={() => markAsRead(n.id)}
+                          className={`px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-50 last:border-0 transition-colors ${!n.is_read ? 'bg-blue-50/50' : ''}`}
+                        >
+                          <div className="flex gap-3">
+                            <div className={`mt-1 p-1.5 rounded-full ${n.type === 'event_reminder' ? 'bg-blue-100 text-blue-500' : 'bg-gray-100 text-gray-500'}`}>
+                              {n.type === 'event_reminder' ? <CalendarIcon className="w-4 h-4" /> : <Info className="w-4 h-4" />}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <p className="text-sm font-bold text-gray-800 truncate">{n.title}</p>
+                                {!n.is_read && <span className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0"></span>}
+                              </div>
+                              <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{n.message}</p>
+                              <p className="text-[10px] text-gray-400 mt-1">{formatTimeAgo(n.created_at)}</p>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  {unreadCount > 0 && (
+                    <div className="p-2 text-center border-t border-gray-50">
+                      <button onClick={markAllAsRead} className="text-xs font-bold text-blue-600 hover:text-blue-700">Mark All as Read</button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
             {/* Profile Dropdown */}
             <div className="relative ml-2">

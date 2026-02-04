@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../services/supabaseClient'; 
-
+const [alumniProfile, setAlumniProfile] = useState<any>(null); 
 import { Link } from 'react-router-dom';
 import { 
   Briefcase, Calendar, ChevronRight, MapPin, 
