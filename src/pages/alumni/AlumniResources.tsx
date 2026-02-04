@@ -1,107 +1,91 @@
-import React from 'react';
-import { FileText, Download, CreditCard, Tag, ExternalLink } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+/* src/components/alumni/AlumniJobs.tsx */
+import React, { useEffect, useState, useMemo } from 'react';
+import { supabase } from '../../services/supabaseClient';
+import { Briefcase, MapPin, Search, Loader2, Building2, ExternalLink } from 'lucide-react';
 
-const AlumniResources = () => {
-   const { user } = useAuth();
+const AlumniJobs = () => {
+  const [jobs, setJobs] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [activeCat, setActiveCat] = useState('All');
+
+  useEffect(() => {
+    const fetchJobs = async () => {
+      const { data } = await supabase.from('jobs').select('*').eq('status', 'active').order('created_at', { ascending: false });
+      if (data) setJobs(data);
+      setLoading(false);
+    };
+    fetchJobs();
+  }, []);
+
+  const dynamicCategories = useMemo(() => {
+    return ['All', ...Array.from(new Set(jobs.map(j => j.category)))];
+  }, [jobs]);
+
+  const filteredJobs = jobs.filter(j => {
+    const matchesSearch = j.title.toLowerCase().includes(search.toLowerCase()) || j.company.toLowerCase().includes(search.toLowerCase());
+    const matchesCat = activeCat === 'All' || j.category === activeCat;
+    return matchesSearch && matchesCat;
+  });
+
+  if (loading) return <div className="h-64 flex items-center justify-center"><Loader2 className="animate-spin text-blue-600" /></div>;
 
   return (
-    <div className="grid md:grid-cols-2 gap-8 animate-in fade-in">
-       
-       {/* Left Column: Docs & Guides */}
-       <div className="space-y-8">
-          {/* Document Requests */}
-          <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
-             <div className="flex items-center gap-3 mb-4">
-                <div className="p-2 bg-orange-100 text-orange-600 rounded-lg"><FileText className="w-6 h-6"/></div>
-                <h3 className="text-xl font-bold text-gray-900">Document Requests</h3>
-             </div>
-             <p className="text-sm text-gray-500 mb-6">Need your Transcript (TOR) or Diploma? Request directly from the Registrar.</p>
-             <div className="space-y-3">
-                {['Transcript of Records', 'Diploma Copy', 'Certificate of Good Moral'].map((doc, idx) => (
-                   <div key={idx} className="flex justify-between items-center p-3 bg-gray-50 rounded-xl hover:bg-gray-100 cursor-pointer transition-colors">
-                      <span className="font-medium text-gray-700 text-sm">{doc}</span>
-                      <ExternalLink className="w-4 h-4 text-gray-400"/>
-                   </div>
-                ))}
-             </div>
+    <div className="max-w-6xl mx-auto space-y-10 animate-in fade-in pb-20">
+      {/* SEARCH HEADER */}
+      <div className="bg-slate-950 rounded-[3rem] p-12 text-white shadow-2xl relative overflow-hidden">
+        <div className="relative z-10">
+          <h1 className="text-4xl font-black mb-4 tracking-tighter uppercase italic">Career Opportunities</h1>
+          <div className="max-w-xl relative">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 w-5 h-5"/>
+            <input 
+              value={search} onChange={e => setSearch(e.target.value)}
+              placeholder="Search job title or company..." 
+              className="w-full pl-12 p-4 bg-white/10 backdrop-blur border border-white/10 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 transition-all font-medium" 
+            />
           </div>
+        </div>
+        <Briefcase className="absolute -right-10 -bottom-10 w-64 h-64 text-white/5 rotate-12" />
+      </div>
 
-          {/* Career Guides */}
-          <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
-             <h3 className="font-bold text-gray-900 mb-4">Career Guides (PDF)</h3>
-             <div className="grid grid-cols-2 gap-4">
-                {['Resume Writing 101', 'Acing the Interview', 'Freelancing Basics'].map((guide, idx) => (
-                   <div key={idx} className="p-4 border border-gray-100 rounded-xl text-center hover:border-blue-200 hover:shadow-sm transition-all cursor-pointer">
-                      <FileText className="w-8 h-8 text-red-500 mx-auto mb-2"/>
-                      <p className="text-xs font-bold text-gray-700">{guide}</p>
-                      <span className="text-[10px] text-gray-400">PDF • 2MB</span>
-                   </div>
-                ))}
-             </div>
-          </div>
-       </div>
+      {/* DYNAMIC FILTERS */}
+      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
+        {dynamicCategories.map(c => (
+          <button key={c} onClick={() => setActiveCat(c)} className={`px-8 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${activeCat === c ? 'bg-slate-900 text-white shadow-xl' : 'bg-white text-slate-400 border border-slate-100 hover:bg-slate-50'}`}>
+            {c}
+          </button>
+        ))}
+      </div>
 
-       {/* Right Column: ID & Benefits */}
-       <div className="space-y-8">
-          
-          {/* DIGITAL ID CARD (Visual Highlight) */}
-          <div className="bg-gradient-to-br from-blue-900 to-slate-800 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden group">
-             <div className="absolute top-0 right-0 p-32 bg-white opacity-5 rounded-full blur-3xl -mr-16 -mt-16"></div>
-             
-             <div className="relative z-10">
-                <div className="flex justify-between items-start mb-8">
-                   <img src="/images/Linker College Of The Philippines.png" alt="Logo" className="w-10 h-10 opacity-80"/>
-                   <span className="bg-white/10 px-3 py-1 rounded-full text-[10px] font-bold tracking-widest uppercase border border-white/20">Alumni ID</span>
-                </div>
-                
-                <div className="flex items-end gap-4 mb-6">
-                   <div className="w-20 h-20 bg-white/20 rounded-xl overflow-hidden border-2 border-white/30">
-                      {/* Avatar Placeholder */}
-                      <img src={`https://ui-avatars.com/api/?name=${user?.name || 'Alumni'}`} className="w-full h-full object-cover"/>
-                   </div>
-                   <div>
-                      <h2 className="text-xl font-bold tracking-wide">{user?.name || 'ALUMNI NAME'}</h2>
-                      <p className="text-sm text-blue-200">ID: {user?.id?.slice(0,8).toUpperCase() || '2026-0001'}</p>
-                      <p className="text-xs text-blue-300 mt-1">Batch 2026 • BS Information Technology</p>
-                   </div>
-                </div>
+      {/* JOBS GRID */}
+      <div className="grid md:grid-cols-2 gap-8">
+        {filteredJobs.length === 0 ? (
+          <div className="col-span-2 py-20 text-center text-slate-400 font-bold italic">No matching job opportunities found.</div>
+        ) : (
+          filteredJobs.map(job => (
+            <div key={job.id} className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm hover:shadow-2xl transition-all group">
+              <div className="flex justify-between items-start mb-6">
+                 <div className="w-16 h-16 bg-slate-50 rounded-2xl flex items-center justify-center font-black text-slate-300 text-2xl uppercase">
+                    {job.company.charAt(0)}
+                 </div>
+                 <span className="bg-emerald-50 text-emerald-600 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">{job.type}</span>
+              </div>
+              <h3 className="text-2xl font-black text-slate-900 group-hover:text-blue-600 transition-colors mb-2">{job.title}</h3>
+              <p className="text-sm font-bold text-slate-400 mb-6 flex items-center gap-2"><Building2 className="w-4 h-4"/> {job.company}</p>
+              
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-500 mb-8">
+                 <MapPin className="w-4 h-4 text-rose-500"/> {job.location}
+              </div>
 
-                <div className="pt-6 border-t border-white/10 flex justify-between items-center">
-                   <p className="text-[10px] text-blue-300">Valid Lifetime Membership</p>
-                   <button className="flex items-center gap-2 bg-white text-blue-900 px-4 py-2 rounded-lg text-xs font-bold hover:bg-blue-50">
-                      <Download className="w-3 h-3"/> Download ID
-                   </button>
-                </div>
-             </div>
-          </div>
-
-          {/* Benefits */}
-          <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
-             <div className="flex items-center gap-3 mb-4">
-                <div className="p-2 bg-purple-100 text-purple-600 rounded-lg"><Tag className="w-6 h-6"/></div>
-                <h3 className="text-xl font-bold text-gray-900">Alumni Perks</h3>
-             </div>
-             <div className="space-y-4">
-                {[
-                   { store: 'Starbucks', offer: '10% Off on drinks' },
-                   { store: 'National Bookstore', offer: '5% Off on supplies' },
-                   { store: 'Anytime Fitness', offer: 'Waived joining fee' }
-                ].map((perk, idx) => (
-                   <div key={idx} className="flex justify-between items-center border-b border-gray-100 pb-3 last:border-0 last:pb-0">
-                      <div>
-                         <p className="font-bold text-gray-800 text-sm">{perk.store}</p>
-                         <p className="text-xs text-green-600 font-bold">{perk.offer}</p>
-                      </div>
-                      <button className="text-xs border border-gray-300 px-3 py-1 rounded hover:bg-gray-50">Claim</button>
-                   </div>
-                ))}
-             </div>
-          </div>
-
-       </div>
+              <button className="w-full py-4 bg-slate-50 text-slate-900 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-blue-600 hover:text-white transition-all flex items-center justify-center gap-2">
+                 Apply Now <ExternalLink className="w-4 h-4"/>
+              </button>
+            </div>
+          ))
+        )}
+      </div>
     </div>
   );
 };
 
-export default AlumniResources;
+export default AlumniJobs;

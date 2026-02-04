@@ -17,6 +17,9 @@ const AlumniEvents = () => {
   const [rsvpLoading, setRsvpLoading] = useState<string | null>(null);
   const [isAddEventOpen, setIsAddEventOpen] = useState(false);
   const [addEventLoading, setAddEventLoading] = useState(false);
+  const now = useMemo(() => new Date(), []);
+const upcomingEvents = useMemo(() => events.filter(e => new Date(e.date) >= now), [events, now]);
+const dynamicPastEvents = useMemo(() => events.filter(e => new Date(e.date) < now), [events, now]);
   const [eventForm, setEventForm] = useState({
     title: '', description: '', date: '', location: '', category: 'Reunions', image_url: ''
   });
@@ -106,12 +109,7 @@ const AlumniEvents = () => {
     }
   };
 
-  const pastEvents = [
-    { id: 'p1', title: 'BCP Alumni Sportsfest 2025', category: 'Sports', img: 'https://images.unsplash.com/photo-1541252260730-0412e8e2108e?auto=format&fit=crop&w=600&q=80', date: 'March 15, 2025', attendees: 120 },
-    { id: 'p2', title: 'AI in Education Webinar', category: 'Webinars', img: 'https://images.unsplash.com/photo-1591115765373-520b7a3d72a7?auto=format&fit=crop&w=600&q=80', date: 'January 22, 2025', attendees: 85 },
-    { id: 'p3', title: 'BPO Career Caravan 2025', category: 'Career Fairs', img: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=600&q=80', date: 'February 10, 2025', attendees: 200 }
-  ];
-
+  
   const handleRSVP = async (eventId: string) => {
     try {
       setRsvpLoading(eventId);
@@ -212,8 +210,7 @@ const AlumniEvents = () => {
 
        {/* 3. EVENT GRID (LinkedIn Style Cards) */}
        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {events.filter(e => activeCategory === 'All' || e.category === activeCategory).map((event) => {
-            const isRegistered = event.event_attendees?.some((att: any) => att.alumni_id === user?.id);
+        {upcomingEvents.filter(e => activeCategory === 'All' || e.category === activeCategory).map((event) => {            const isRegistered = event.event_attendees?.some((att: any) => att.alumni_id === user?.id);
             const count = event.event_attendees?.length || 0;
 
             return (
@@ -314,20 +311,24 @@ const AlumniEvents = () => {
              </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {pastEvents.map(p => (
-              <div key={p.id} className="group relative aspect-[4/3] bg-slate-200 rounded-3xl overflow-hidden cursor-pointer shadow-sm hover:shadow-xl transition-all duration-500">
-                 <img src={p.img} className="w-full h-full object-cover group-hover:scale-110 transition-all duration-700" alt={p.title} />
-                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-500" />
-                 <div className="absolute bottom-0 left-0 right-0 p-5 translate-y-4 group-hover:translate-y-0 opacity-0 group-hover:opacity-100 transition-all duration-500">
-                    <span className="inline-block bg-blue-600 text-white text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-full mb-2">{p.category}</span>
-                    <p className="text-white text-sm font-black leading-tight">{p.title}</p>
-                    <div className="flex items-center gap-3 mt-2 text-white/70 text-[10px] font-bold">
-                       <span className="flex items-center gap-1"><Calendar className="w-3 h-3"/> {p.date}</span>
-                       <span className="flex items-center gap-1"><Users className="w-3 h-3"/> {p.attendees} attended</span>
-                    </div>
-                 </div>
-              </div>
-            ))}
+            {dynamicPastEvents.length > 0 ? (
+      dynamicPastEvents.map(p => (
+        <div key={p.id} className="group relative aspect-[4/3] bg-slate-200 rounded-3xl overflow-hidden cursor-pointer shadow-sm hover:shadow-xl transition-all duration-500">
+          <img src={p.image_url || 'https://via.placeholder.com/400x300?text=Past+Event'} className="w-full h-full object-cover group-hover:scale-110 transition-all duration-700" alt={p.title} />
+       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-500" />
+       <div className="absolute bottom-0 left-0 right-0 p-5 translate-y-4 group-hover:translate-y-0 opacity-0 group-hover:opacity-100 transition-all duration-500">
+          <span className="inline-block bg-blue-600 text-white text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-full mb-2">{p.category}</span>
+          <p className="text-white text-sm font-black leading-tight">{p.title}</p>
+          <div className="flex items-center gap-3 mt-2 text-white/70 text-[10px] font-bold">
+             <span className="flex items-center gap-1"><Calendar className="w-3 h-3"/> {new Date(p.date).toLocaleDateString()}</span>
+          </div>
+       </div>
+    </div>
+  ))
+) : (
+  <div className="col-span-3 py-10 text-center text-slate-400 italic">No past events recorded yet.</div>
+)}
+          
           </div>
        </div>
 
