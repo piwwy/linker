@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../services/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import {
   Calendar, MapPin, Clock, Image as ImageIcon,
-  Users, CheckCircle2, CalendarPlus, Share2,
+  Users, CheckCircle2, CalendarPlus, Share2, 
   Loader2, Timer, Plus, X
 } from 'lucide-react';
 
@@ -26,27 +26,32 @@ const AlumniEvents = () => {
   }, []);
 
   const fetchEvents = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('alumni_events')
-        .select('*, event_attendees(count)')
-        .order('date', { ascending: true });
+  try {
+    const { data, error } = await supabase
+      .from('alumni_events')
+      .select(`
+        *,
+        event_attendees ( alumni_id )
+      `) // FIXED: Kinukuha natin ang IDs para sa isRegistered check
+      .eq('status', 'active')
+      .order('date', { ascending: true });
 
-      if (error) throw error;
-      setEvents(data || []);
-    } catch (err: any) {
-      showToast({ title: 'Error', message: err.message, type: 'error' });
-    } finally {
-      setLoading(false);
-    }
-  };
+    if (error) throw error;
+    setEvents(data || []);
+  } catch (err: any) {
+    showToast({ title: 'Error', message: err.message, type: 'error' });
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   const handleShare = async (event: any) => {
     if (navigator.share) {
       try {
         await navigator.share({
           title: event.title,
-          text: `Join me at ${event.title} on ${new Date(event.date).toLocaleDateString()}!`,
+          text: `Join me at ${event.title}!`,
           url: window.location.href,
         });
       } catch (err) { console.log(err); }
@@ -56,6 +61,24 @@ const AlumniEvents = () => {
     }
   };
 
+
+  // FEATURED Logic
+  const featuredEvent = useMemo(() => {
+    const isSelectedFeatured = events.find(e => e.is_featured === true);
+
+    if (!isSelectedFeatured) {
+      return [...events].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0];
+    }
+
+    return isSelectedFeatured;
+  }, [events]);
+
+  const categories = useMemo(() => {
+    const cats = events.map(e => e.category).filter(Boolean);
+    return ['All', ...Array.from(new Set(cats))];
+  }, [events]);
+
+  if (loading) return <div className="h-64 flex items-center justify-center"><Loader2 className="animate-spin text-blue-600" /></div>;
   const handleAddToCalendar = (event: any) => {
     const start = new Date(event.date).toISOString().replace(/-|:|\.\d\d\d/g, "");
     const end = new Date(new Date(event.date).getTime() + 3600000).toISOString().replace(/-|:|\.\d\d\d/g, "");
@@ -106,9 +129,7 @@ const AlumniEvents = () => {
     }
   };
 
-  const featuredEvent = events.find(e => e.is_featured) || events[0];
-  const categories = ['All', 'Reunions', 'Webinars', 'Sports', 'Career Fairs'];
-
+ 
   if (loading) return <div className="h-64 flex items-center justify-center"><Loader2 className="animate-spin text-blue-600" /></div>;
 
   return (
@@ -130,7 +151,7 @@ const AlumniEvents = () => {
                     <Timer className="w-3 h-3"/> Featured Event
                   </span>
                   <span className="bg-white/10 backdrop-blur px-4 py-1 rounded-full text-[10px] font-bold uppercase border border-white/20">
-                    {new Date(featuredEvent.date) > new Date() ? 'Upcoming' : 'Past'}
+                    {featuredEvent.category}
                   </span>
                </div>
 
@@ -140,7 +161,7 @@ const AlumniEvents = () => {
 
                <div className="flex flex-wrap gap-6 text-sm font-medium text-slate-200 mb-8">
                   <span className="flex items-center gap-2 bg-white/5 p-2 px-3 rounded-xl border border-white/10">
-                    <Calendar className="w-4 h-4 text-blue-400"/> {new Date(featuredEvent.date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                    <Calendar className="w-4 h-4 text-blue-400"/> {new Date(featuredEvent.date).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' })}
                   </span>
                   <span className="flex items-center gap-2 bg-white/5 p-2 px-3 rounded-xl border border-white/10">
                     <MapPin className="w-4 h-4 text-rose-400"/> {featuredEvent.location}
@@ -191,20 +212,39 @@ const AlumniEvents = () => {
 
        {/* 3. EVENT GRID (LinkedIn Style Cards) */}
        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {events.filter(e => activeCategory === 'All' || e.category === activeCategory).map((event) => (
-             <div key={event.id} className="bg-white rounded-[2rem] border border-slate-100 shadow-sm hover:shadow-2xl transition-all duration-500 overflow-hidden flex flex-col group">
+          {events.filter(e => activeCategory === 'All' || e.category === activeCategory).map((event) => {
+            const isRegistered = event.event_attendees?.some((att: any) => att.alumni_id === user?.id);
+            const count = event.event_attendees?.length || 0;
+
+            return (
+             <div key={event.id} className="bg-white rounded-[2rem] border border-slate-100 shadow-sm hover:shadow-2xl transition-all duration-500 overflow-hidden flex flex-col group relative">
+
+                {/* REGISTERED BADGE */}
+                {isRegistered && (
+                  <div className="absolute top-4 left-4 z-30 bg-emerald-500 text-white px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest shadow-lg flex items-center gap-2 animate-in fade-in zoom-in">
+                    <CheckCircle2 className="w-3 h-3" /> Registered
+                  </div>
+                )}
+
                 <div className="h-48 relative overflow-hidden bg-slate-100">
                    <img
                     src={event.image_url || 'https://via.placeholder.com/400x200?text=Event'}
-                    className="w-full h-full object-cover opacity-90 group-hover:scale-110 transition-transform duration-700"
+                    className={`w-full h-full object-cover transition-all duration-700 ${isRegistered ? 'opacity-90 grayscale-[0.5]' : 'opacity-90 group-hover:scale-110'}`}
                     alt={event.title}
                    />
-                   <div className="absolute top-4 left-4 bg-white/90 backdrop-blur px-3 py-1 rounded-full text-[10px] font-black text-slate-900 uppercase tracking-tighter">
-                      {event.category}
-                   </div>
+                   {!isRegistered && (
+                     <div className="absolute top-4 left-4 bg-white/90 backdrop-blur px-3 py-1 rounded-full text-[10px] font-black text-slate-900 uppercase tracking-tighter">
+                        {event.category}
+                     </div>
+                   )}
                    <div className="absolute bottom-4 right-4 bg-blue-600 text-white w-12 h-12 rounded-2xl flex flex-col items-center justify-center font-black shadow-lg">
                       <span className="text-[10px] leading-none">{new Date(event.date).toLocaleString('default', { month: 'short' }).toUpperCase()}</span>
                       <span className="text-lg leading-none">{new Date(event.date).getDate()}</span>
+                   </div>
+
+                   {/* Registration Count Badge */}
+                   <div className="absolute bottom-4 left-4 bg-white/90 backdrop-blur px-3 py-1 rounded-2xl text-[9px] font-black text-blue-600 shadow-sm">
+                     {count} {count === 1 ? 'Attendee' : 'Attendees'}
                    </div>
                 </div>
 
@@ -233,10 +273,20 @@ const AlumniEvents = () => {
                    <div className="mt-auto flex items-center justify-between gap-4">
                       <button
                         onClick={() => handleRSVP(event.id)}
-                        disabled={rsvpLoading === event.id}
-                        className="flex-1 py-3 bg-slate-50 text-slate-900 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-blue-600 hover:text-white transition-all flex items-center justify-center gap-2"
+                        disabled={isRegistered || rsvpLoading === event.id}
+                        className={`flex-1 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all flex items-center justify-center gap-2 ${
+                          isRegistered
+                            ? 'bg-emerald-50 text-emerald-600 border border-emerald-100 cursor-default'
+                            : 'bg-slate-50 text-slate-900 hover:bg-blue-600 hover:text-white shadow-lg'
+                        }`}
                       >
-                         {rsvpLoading === event.id ? <Loader2 className="animate-spin w-4 h-4"/> : 'Confirm Attendance'}
+                         {rsvpLoading === event.id ? (
+                           <Loader2 className="animate-spin w-4 h-4"/>
+                         ) : isRegistered ? (
+                           '\u2713 You are Going'
+                         ) : (
+                           'Confirm Attendance'
+                         )}
                       </button>
                       <button
                         onClick={() => handleShare(event)}
@@ -248,7 +298,8 @@ const AlumniEvents = () => {
                    </div>
                 </div>
              </div>
-          ))}
+            );
+          })}
        </div>
 
        {/* 4. PAST EVENTS GALLERY */}

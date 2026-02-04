@@ -97,20 +97,20 @@ const AlumniEvents = () => {
         </div>
       )}
 
-      {/* 2. DYNAMIC CATEGORY PILLS (FIXED LINE 131) */}
-      <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
-        {dynamicCategories.map(c => (
-          <button 
-            key={c} 
-            onClick={() => setActiveCat(c)} 
-            className={`px-8 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${
-              activeCat === c ? 'bg-slate-900 text-white shadow-xl' : 'bg-white text-slate-400 border border-slate-100 hover:bg-slate-50'
-            }`}
-          >
-            {c}
-          </button>
-        ))}
-      </div>
+      {/* 2. DYNAMIC CATEGORY PILLS - ITO ANG TAMA NA PAGSARA */}
+<div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
+  {dynamicCategories.map(c => (
+    <button 
+      key={c} 
+      onClick={() => setActiveCat(c)} 
+      className={`px-8 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${
+        activeCat === c ? 'bg-slate-900 text-white shadow-xl' : 'bg-white text-slate-400 border border-slate-100 hover:bg-slate-50'
+      }`}
+    >
+      {c}
+    </button>
+  ))}
+</div>
 
       {/* 3. EVENT GRID */}
       <div className="grid md:grid-cols-3 gap-8">

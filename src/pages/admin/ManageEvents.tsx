@@ -33,6 +33,45 @@ const ManageEvents = () => {
     title: '', description: '', date: '', location: '', category: 'Webinars', image_url: '', is_featured: false
   });
 
+  // Android-style Time Picker States
+  const [timeParts, setTimeParts] = useState({ hour: '1', minute: '00', ampm: 'PM' });
+  const [datePart, setDatePart] = useState('');
+
+  const combineDateAndTime = (d: string, tp: { hour: string; minute: string; ampm: string }) => {
+    if (!d) return '';
+    let h = parseInt(tp.hour);
+    if (tp.ampm === 'PM' && h !== 12) h += 12;
+    if (tp.ampm === 'AM' && h === 12) h = 0;
+    return `${d}T${h.toString().padStart(2, '0')}:${tp.minute}`;
+  };
+
+  const parseExistingDate = (dateStr: string) => {
+    if (!dateStr) return;
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return;
+    const y = d.getFullYear();
+    const m = (d.getMonth() + 1).toString().padStart(2, '0');
+    const day = d.getDate().toString().padStart(2, '0');
+    setDatePart(`${y}-${m}-${day}`);
+    let h = d.getHours();
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    setTimeParts({ hour: h.toString(), minute: d.getMinutes().toString().padStart(2, '0'), ampm });
+  };
+
+  const handleDatePartChange = (newDate: string) => {
+    setDatePart(newDate);
+    setFormData(prev => ({ ...prev, date: combineDateAndTime(newDate, timeParts) }));
+  };
+
+  const handleTimePartChange = (field: string, value: string) => {
+    const newParts = { ...timeParts, [field]: value };
+    setTimeParts(newParts);
+    if (datePart) {
+      setFormData(prev => ({ ...prev, date: combineDateAndTime(datePart, newParts) }));
+    }
+  };
+
   useEffect(() => { fetchData(); }, []);
 
   const fetchData = async () => {
@@ -50,26 +89,25 @@ const ManageEvents = () => {
   };
 
   const openRSVPList = async (eventId: string) => {
-    setIsRSVPModalOpen(true);
-    setFetchingAttendees(true);
-    try {
-      const { data, error } = await supabase
-        .from('event_attendees')
-        .select(`
-          created_at,
-          profiles:alumni_id ( first_name, last_name, email )
-        `)
-        .eq('event_id', eventId);
+  setIsRSVPModalOpen(true);
+  setFetchingAttendees(true);
+  try {
+    const { data, error } = await supabase
+      .from('event_attendees')
+      .select(`
+        created_at,
+        profiles:alumni_id ( first_name, last_name, email ) 
+      `) // Gamit ang profiles table schema
+      .eq('event_id', eventId);
 
-      if (error) throw error;
-      setAttendees(data || []);
-    } catch (err: any) {
-      showToast({ title: 'Fetch Error', message: err.message, type: 'error' });
-    } finally {
-      setFetchingAttendees(false);
-    }
-  };
-
+    if (error) throw error;
+    setAttendees(data || []);
+  } catch (err: any) {
+    showToast({ title: 'Fetch Error', message: err.message, type: 'error' });
+  } finally {
+    setFetchingAttendees(false);
+  }
+};
   const handleSubmit = async () => {
     setLoading(true);
     let finalImageUrl = formData.image_url;
@@ -89,7 +127,11 @@ const ManageEvents = () => {
       }
       setIsModalOpen(false);
       fetchData();
-      showToast({ title: 'Success', message: 'Event list updated!', type: 'success' });
+      const _d = new Date(formData.date);
+      const _dayName = _d.toLocaleDateString('en-US', { weekday: 'long' });
+      const _monthDay = _d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const _time = _d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+      showToast({ title: 'Event Scheduled!', message: `${formData.title} is set for ${_dayName}, ${_monthDay} at ${_time}`, type: 'success' });
     } finally { setLoading(false); }
   };
 
@@ -130,28 +172,28 @@ const ManageEvents = () => {
           </button>
         </div>
 
-        <button onClick={() => { setIsEditing(false); setFormData({title:'', description:'', date:'', location:'', category:'Webinars', image_url:'', is_featured:false}); setFilePreview(null); setIsModalOpen(true); }} className="bg-blue-600 text-white px-8 py-3.5 rounded-2xl font-black flex items-center gap-2 hover:bg-blue-700 shadow-xl shadow-blue-100 active:scale-95 transition-all">
+        <button onClick={() => { setIsEditing(false); setFormData({title:'', description:'', date:'', location:'', category:'Webinars', image_url:'', is_featured:false}); setTimeParts({ hour: '1', minute: '00', ampm: 'PM' }); setDatePart(''); setFilePreview(null); setIsModalOpen(true); }} className="bg-blue-600 text-white px-8 py-3.5 rounded-2xl font-black flex items-center gap-2 hover:bg-blue-700 shadow-xl shadow-blue-100 active:scale-95 transition-all">
           <Plus className="w-5 h-5" /> Launch New Event
         </button>
       </div>
 
       {/* 2. CALENDAR VIEW SECTION */}
       {viewMode === 'calendar' ? (
-        <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-2xl overflow-hidden animate-in fade-in duration-500">
+        <div className="bg-slate-900 rounded-[2.5rem] border border-slate-700 shadow-2xl overflow-hidden animate-in fade-in duration-500">
           {/* Calendar Header */}
-          <div className="p-8 border-b border-slate-50 flex justify-between items-center bg-slate-50/30">
-            <h2 className="text-2xl font-black text-slate-900 tracking-tighter">
+          <div className="p-8 border-b border-slate-700 flex justify-between items-center bg-slate-800/50">
+            <h2 className="text-2xl font-black text-white tracking-tighter">
               {currentMonth.toLocaleString('default', { month: 'long', year: 'numeric' })}
             </h2>
             <div className="flex gap-2">
-              <button onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1))} className="p-3 hover:bg-white rounded-xl border border-slate-200 transition-all"><ChevronLeft/></button>
-              <button onClick={() => setCurrentMonth(new Date())} className="px-5 py-2 text-xs font-bold text-slate-600 hover:bg-white border border-slate-200 rounded-xl transition-all">Today</button>
-              <button onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1))} className="p-3 hover:bg-white rounded-xl border border-slate-200 transition-all"><ChevronRight/></button>
+              <button onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1))} className="p-3 hover:bg-slate-700 text-slate-300 rounded-xl border border-slate-600 transition-all"><ChevronLeft/></button>
+              <button onClick={() => setCurrentMonth(new Date())} className="px-5 py-2 text-xs font-bold text-slate-300 hover:bg-slate-700 border border-slate-600 rounded-xl transition-all">Today</button>
+              <button onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1))} className="p-3 hover:bg-slate-700 text-slate-300 rounded-xl border border-slate-600 transition-all"><ChevronRight/></button>
             </div>
           </div>
 
           {/* Weekdays Header */}
-          <div className="grid grid-cols-7 border-b border-slate-50 bg-slate-50/50">
+          <div className="grid grid-cols-7 border-b border-slate-700 bg-slate-800/50">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
               <div key={day} className="py-4 text-center text-[10px] font-black uppercase tracking-widest text-slate-400">{day}</div>
             ))}
@@ -160,15 +202,33 @@ const ManageEvents = () => {
           {/* Calendar Grid */}
           <div className="grid grid-cols-7">
             {calendarDays.map((day, idx) => (
-              <div key={idx} className={`min-h-[140px] border-r border-b border-slate-50 p-3 transition-colors ${!day ? 'bg-slate-50/30' : 'hover:bg-blue-50/30'}`}>
+              <div
+                key={idx}
+                onClick={() => {
+                  if (day) {
+                    const y = day.getFullYear();
+                    const m = (day.getMonth() + 1).toString().padStart(2, '0');
+                    const d = day.getDate().toString().padStart(2, '0');
+                    const clickedDate = `${y}-${m}-${d}`;
+                    const defaultTime = { hour: '1', minute: '00', ampm: 'PM' };
+                    setIsEditing(false);
+                    setTimeParts(defaultTime);
+                    setDatePart(clickedDate);
+                    setFormData({ title: '', description: '', date: combineDateAndTime(clickedDate, defaultTime), location: '', category: 'Webinars', image_url: '', is_featured: false });
+                    setFilePreview(null);
+                    setIsModalOpen(true);
+                  }
+                }}
+                className={`min-h-[140px] border-r border-b border-slate-700/50 p-3 transition-colors ${!day ? 'bg-slate-800/30' : 'hover:bg-slate-700/30 cursor-pointer'}`}
+              >
                 {day && (
                   <>
-                    <span className={`text-sm font-black ${day.toDateString() === new Date().toDateString() ? 'bg-blue-600 text-white w-7 h-7 flex items-center justify-center rounded-full shadow-lg shadow-blue-200' : 'text-slate-400'}`}>
+                    <span className={`text-sm font-black ${day.toDateString() === new Date().toDateString() ? 'bg-blue-600 text-white w-7 h-7 flex items-center justify-center rounded-full shadow-lg shadow-blue-500/30' : 'text-slate-400'}`}>
                       {day.getDate()}
                     </span>
                     <div className="mt-2 space-y-1">
                       {getEventsForDate(day).map(event => (
-                        <div key={event.id} className="p-2 bg-blue-600 rounded-lg shadow-sm cursor-pointer hover:scale-105 transition-transform">
+                        <div key={event.id} onClick={(e) => { e.stopPropagation(); setFormData(event); setEditingId(event.id); setIsEditing(true); parseExistingDate(event.date); setIsModalOpen(true); }} className="p-2 bg-blue-600 rounded-lg shadow-sm cursor-pointer hover:scale-105 transition-transform">
                           <p className="text-[9px] font-black text-white truncate leading-none uppercase">{event.title}</p>
                           <p className="text-[8px] text-blue-100 font-bold mt-1 uppercase">{event.category}</p>
                         </div>
@@ -191,7 +251,7 @@ const ManageEvents = () => {
                category={event.category}
                status={event.status}
                subtitle={new Date(event.date).toLocaleDateString()}
-               onEdit={() => { setFormData(event); setEditingId(event.id); setIsEditing(true); setIsModalOpen(true); }}
+               onEdit={() => { setFormData(event); setEditingId(event.id); setIsEditing(true); parseExistingDate(event.date); setIsModalOpen(true); }}
                onDelete={() => handleArchive(event.id, event.status)}
                onView={() => openRSVPList(event.id)}
              >
@@ -245,24 +305,90 @@ const ManageEvents = () => {
                   <input placeholder="Webinars, Gala, etc." className="w-full p-4 bg-slate-50 rounded-2xl border-none font-bold text-blue-600" value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})} />
                 </div>
               </div>
+  <input placeholder="Location / Meeting Link" className="w-full p-4 bg-slate-50 rounded-2xl border-none font-bold" value={formData.location} onChange={e => setFormData({...formData, location: e.target.value})} />
 
-              {/* LARGE CALENDAR UI */}
+              {/* DATE PICKER */}
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase text-slate-400 ml-2">Schedule Date & Time</label>
+                <label className="text-[10px] font-black uppercase text-slate-400 ml-2">Schedule Date</label>
                 <div className="relative">
                   <input
-                    type="datetime-local"
-                    className="w-full p-6 bg-blue-50 border-2 border-blue-100 rounded-[2rem] text-xl font-black text-blue-900 focus:ring-4 focus:ring-blue-200 transition-all outline-none"
-                    value={formData.date}
-                    onChange={e => setFormData({...formData, date: e.target.value})}
+                    type="date"
+                    className="w-full p-5 bg-blue-50 border-2 border-blue-100 rounded-[2rem] text-lg font-black text-blue-900 focus:ring-4 focus:ring-blue-200 transition-all outline-none"
+                    value={datePart}
+                    onChange={e => handleDatePartChange(e.target.value)}
                   />
                   <CalendarIcon className="absolute right-6 top-1/2 -translate-y-1/2 text-blue-400" />
                 </div>
-                <p className="text-[10px] text-blue-400 font-bold ml-4">Tip: Select date and time using the large calendar picker.</p>
               </div>
 
-              <input placeholder="Location / Meeting Link" className="w-full p-4 bg-slate-50 rounded-2xl border-none font-bold" value={formData.location} onChange={e => setFormData({...formData, location: e.target.value})} />
+              {/* ANDROID-STYLE TIME PICKER (Hour | Minute | AM/PM) */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase text-slate-400 ml-2">Select Time</label>
+                <div className="flex gap-3 bg-slate-50 p-4 rounded-[2rem] border-2 border-slate-100">
+                  {/* Hour Wheel */}
+                  <div className="flex-1 flex flex-col items-center">
+                    <span className="text-[9px] font-black uppercase text-slate-300 mb-2">Hour</span>
+                    <div className="h-40 overflow-y-auto rounded-2xl bg-white w-full snap-y snap-mandatory" style={{ scrollbarWidth: 'none' }}>
+                      {Array.from({ length: 12 }, (_, i) => i + 1).map(h => (
+                        <div
+                          key={h}
+                          onClick={() => handleTimePartChange('hour', h.toString())}
+                          className={`snap-center py-2.5 text-center cursor-pointer rounded-xl mx-1 transition-all text-lg ${
+                            timeParts.hour === h.toString()
+                              ? 'bg-blue-600 text-white font-black shadow-lg shadow-blue-200'
+                              : 'text-slate-400 hover:bg-slate-50 font-bold'
+                          }`}
+                        >
+                          {h}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
 
+                  {/* Minute Wheel */}
+                  <div className="flex-1 flex flex-col items-center">
+                    <span className="text-[9px] font-black uppercase text-slate-300 mb-2">Minute</span>
+                    <div className="h-40 overflow-y-auto rounded-2xl bg-white w-full snap-y snap-mandatory" style={{ scrollbarWidth: 'none' }}>
+                      {['00','05','10','15','20','25','30','35','40','45','50','55'].map(m => (
+                        <div
+                          key={m}
+                          onClick={() => handleTimePartChange('minute', m)}
+                          className={`snap-center py-2.5 text-center cursor-pointer rounded-xl mx-1 transition-all text-lg ${
+                            timeParts.minute === m
+                              ? 'bg-blue-600 text-white font-black shadow-lg shadow-blue-200'
+                              : 'text-slate-400 hover:bg-slate-50 font-bold'
+                          }`}
+                        >
+                          {m}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* AM/PM Wheel */}
+                  <div className="w-24 flex flex-col items-center">
+                    <span className="text-[9px] font-black uppercase text-slate-300 mb-2">Period</span>
+                    <div className="flex flex-col gap-2 w-full">
+                      {['AM', 'PM'].map(p => (
+                        <div
+                          key={p}
+                          onClick={() => handleTimePartChange('ampm', p)}
+                          className={`py-4 text-center cursor-pointer rounded-2xl transition-all text-lg ${
+                            timeParts.ampm === p
+                              ? 'bg-blue-600 text-white font-black shadow-lg shadow-blue-200'
+                              : 'bg-white text-slate-400 hover:bg-slate-50 font-bold'
+                          }`}
+                        >
+                          {p}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <p className="text-[10px] text-blue-400 font-bold ml-4">Scroll to pick: Hour | Minute | AM/PM</p>
+              </div>
+
+            
               <div
                 onClick={() => setFormData({...formData, is_featured: !formData.is_featured})}
                 className={`flex items-center justify-between p-6 rounded-[2rem] cursor-pointer transition-all border-2 ${formData.is_featured ? 'bg-blue-600 border-blue-400 text-white shadow-xl shadow-blue-200' : 'bg-slate-50 border-transparent text-slate-400'}`}

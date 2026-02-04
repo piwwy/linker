@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../services/supabaseClient'; 
-const [alumniProfile, setAlumniProfile] = useState<any>(null); 
 import { Link } from 'react-router-dom';
 import { 
   Briefcase, Calendar, ChevronRight, MapPin, 
@@ -19,10 +18,11 @@ interface Job {
 
 const AlumniDashboard: React.FC = () => {
   const { user } = useAuth(); 
-  
+  // FIXED: Dito dapat ang state
+  const [alumniProfile, setAlumniProfile] = useState<any>(null); 
+  const [jobs, setJobs] = useState<Job[]>([]);
   // State for Real Data
   const profileProgress = 65; 
-  const [jobs, setJobs] = useState<Job[]>([]);
   const [loadingJobs, setLoadingJobs] = useState(true);
   const [campaigns, setCampaigns] = useState<any[]>([]);
 const [loadingCampaigns, setLoadingCampaigns] = useState(true);
