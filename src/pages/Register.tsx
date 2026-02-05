@@ -424,21 +424,31 @@ const handleSubmit = async (e: React.FormEvent) => {
                   </div>
 
                   <div className="grid md:grid-cols-2 gap-4">
-                    <InputField 
-                      type="select" 
-                      label="Course" 
-                      name="course" 
-                      required 
-                      value={formData.course}
-                      onChange={handleChange}
-                      error={errors.course}
-                      options={[
-                        { value: 'BSIT', label: 'BS Information Technology' },
-                        { value: 'BSCS', label: 'BS Computer Science' },
-                        { value: 'BSBA', label: 'BS Business Administration' },
-                        { value: 'BSED', label: 'Bachelor of Secondary Education' },
-                      ]} 
-                    />
+                                          
+                      <InputField 
+                        type="select" 
+                        label="Course" 
+                        name="course" 
+                        required 
+                        value={formData.course}
+                        onChange={handleChange}
+                        error={errors.course}
+                        options={[
+                          { value: 'BSIT', label: 'BS Information Technology' },
+                          { value: 'BSCS', label: 'BS Computer Science' },
+                          { value: 'BSBA', label: 'BS Business Administration' },
+                          { value: 'BSHM', label: 'BS Hospitality Management' },
+                          { value: 'BSTM', label: 'BS Tourism Management' },
+                          { value: 'BSOA', label: 'BS Office Administration' },
+                          { value: 'BSCrim', label: 'BS Criminology' },
+                          { value: 'BSEd', label: 'BS Education' },
+                          { value: 'BSPsych', label: 'BS Psychology' },
+                          { value: 'BSA', label: 'BS Accountancy' },
+                          { value: 'BSEntrep', label: 'BS Entrepreneurship' },
+                          { value: 'BSRealEstate', label: 'BS Real Estate Management' },
+                          { value: 'BSCustoms', label: 'BS Customs Administration' },
+                        ]} 
+                      />
                     <InputField 
                       type="select" 
                       label="Year Graduated" 

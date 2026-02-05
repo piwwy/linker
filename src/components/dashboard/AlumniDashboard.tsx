@@ -19,7 +19,7 @@ interface Job {
 const AlumniDashboard: React.FC = () => {
   const { user } = useAuth(); 
   // FIXED: Dito dapat ang state
-  const [alumniProfile, setAlumniProfile] = useState<any>(null); 
+  const [AlumniProfile, setAlumniProfile] = useState<any>(null); 
   const [jobs, setJobs] = useState<Job[]>([]);
   // State for Real Data
   const profileProgress = 65; 

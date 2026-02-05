@@ -33,6 +33,7 @@ import SignUpOptions from './pages/SignUpOptions';
 import RegistrationApprovals from './pages/admin/RegistrationApprovals'; // Note: small 'a'
 import AllAlumniRecords from './pages/admin/AllAlumniRecords';
 import MasterListUpload from './pages/admin/MasterListUpload';
+import ManageJobs from './pages/admin/ManageJobs'; 
 
 // -- navbar for alumni 
 import AlumniDirectory from './pages/alumni/AlumniDirectory';
@@ -164,16 +165,8 @@ function AppRoutes() {
           />
         } />
 
-        {/* 4. Job Board Management */}
-        <Route path="jobs/board" element={
-          <AdminPageLayout 
-            title="Job Board Manager" 
-            subtitle="Approve and manage job postings"
-            icon={Briefcase}
-            action={<button className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-bold">Post New Job</button>}
-          />
-        } />
-
+       {/* IPALIT ITO PARA GUMANA NA ANG FILE MO: */}
+<Route path="jobs/board" element={<ManageJobs />} />
       
        
         {/* 6. Communication & Reports */}
@@ -234,7 +227,6 @@ function AppRoutes() {
         <Route path="profile" element={<AlumniProfile />} />
         
         <Route path="settings" element={<ModulePlaceholder title="Account Settings" module="Alumni" />} />
-        <Route path="jobs" element={<AlumniJobs />} />
         <Route path="events" element={<AlumniEvents />} />
      
         <Route path="*" element={<Navigate to="/alumni/dashboard" replace />} />

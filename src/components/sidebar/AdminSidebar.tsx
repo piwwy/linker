@@ -129,25 +129,22 @@ const AdminSidebar: React.FC = () => {
         }`}
       >
         
-        {/* --- BRANDING HEADER (PERFECTLY ALIGNED) --- */}
-        {/* Using px-3 to match menu items padding */}
+        {/* --- BRANDING HEADER --- */}
         <div className="h-20 flex items-center border-b border-gray-100 px-5">
           <div 
             onClick={() => setCollapsed(!collapsed)} 
             className="flex items-center gap-3.5 w-full cursor-pointer group"
           >
-            {/* Logo Container: Fixed size matching menu icon wrapper */}
             <div className="w-35 h-35 flex items-center justify-center flex-shrink-0">
               <img 
                 src="/images/logosmss.png" 
                 alt="AMS Logo" 
-                className={`w-8 h-8 max-w-none object-contain transition-transform duration-500 ease-in-out ${
+                className={`w-8 h-8 max-w-none object-contain transition-all duration-500 ease-in-out ${
                   collapsed ? "rotate-[360deg]" : "rotate-0"
-                }`} 
+                } group-hover:scale-125`} 
               />
             </div>
             
-            {/* Text Container */}
             <div className={`flex flex-col overflow-hidden transition-all duration-300 whitespace-nowrap ${
               collapsed ? "w-0 opacity-0" : "w-40 opacity-100"
             }`}>
@@ -173,15 +170,17 @@ const AdminSidebar: React.FC = () => {
                     relative flex items-center justify-between px-3 py-3 rounded-xl cursor-pointer transition-all duration-300 group
                     ${isActive 
                       ? "bg-blue-600 text-white shadow-lg shadow-blue-200 translate-x-1" 
-                      : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                      : "text-gray-600 hover:bg-gray-50 hover:text-gray-900 group-hover:translate-x-1"
                     }
                   `}
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
                     <item.icon 
-                      className={`w-5 h-5 flex-shrink-0 transition-colors ${
-                        isActive ? "text-white" : "text-gray-400 group-hover:text-blue-600"
-                      }`} 
+                      className={`w-5 h-5 flex-shrink-0 transition-all duration-300 ease-in-out 
+                        ${isActive 
+                          ? "text-white group-hover:scale-125" 
+                          : "text-gray-400 group-hover:text-blue-600 group-hover:scale-125"
+                        }`} 
                     />
                     <span className={`text-sm font-semibold whitespace-nowrap transition-all duration-300 ${
                       collapsed ? "w-0 opacity-0 hidden" : "w-auto opacity-100 block"
@@ -192,9 +191,11 @@ const AdminSidebar: React.FC = () => {
 
                   {!collapsed && item.subItems && (
                     <ChevronRight 
-                      className={`w-4 h-4 transition-transform duration-300 ${
-                        isExpanded ? "rotate-90 text-white/90" : "text-gray-400"
-                      } ${isActive && !isExpanded ? "text-white/70" : ""}`} 
+                      className={`w-4 h-4 transition-all duration-300 
+                        ${isExpanded ? "rotate-90" : ""}
+                        ${isActive ? "text-white/90" : "text-gray-400 group-hover:text-blue-600"}
+                        group-hover:scale-125
+                      `} 
                     />
                   )}
                 </div>
@@ -212,13 +213,17 @@ const AdminSidebar: React.FC = () => {
                         <Link
                           key={idx}
                           to={sub.path}
-                          className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-all duration-200 ${
+                          className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-all duration-200 group ${
                             isSubActive 
                               ? "text-blue-700 bg-blue-50 font-bold translate-x-1" 
-                              : "text-gray-500 hover:text-gray-900 hover:bg-gray-50"
+                              : "text-gray-500 hover:text-gray-900 hover:bg-gray-50 group-hover:translate-x-1"
                           }`}
                         >
-                          <sub.icon className={`w-4 h-4 ${isSubActive ? "text-blue-600" : "text-gray-400"}`} />
+                          <sub.icon className={`w-4 h-4 transition-all duration-300 ease-in-out 
+                            ${isSubActive 
+                              ? "text-blue-600 group-hover:scale-125" 
+                              : "text-gray-400 group-hover:text-blue-600 group-hover:scale-125"
+                            }`} />
                           {sub.name}
                         </Link>
                       );
@@ -233,7 +238,6 @@ const AdminSidebar: React.FC = () => {
         {/* --- FOOTER (DROP-UP MENU) --- */}
         <div className="p-3 border-t border-gray-100 bg-gray-50/50 relative">
           
-          {/* Drop-up Menu Content */}
           {showUserMenu && !collapsed && (
             <div className="absolute bottom-full left-3 right-3 mb-2 bg-white rounded-xl shadow-xl border border-gray-200 p-1 animate-in slide-in-from-bottom-2 z-50">
                <button className="w-full flex items-center gap-3 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-lg text-left">
@@ -253,19 +257,16 @@ const AdminSidebar: React.FC = () => {
           )}
 
           <div 
-          
-            className={`flex items-center ${collapsed ? "justify-center" : "gap-3"} p-2 rounded-xl hover:bg-white hover:shadow-sm cursor-pointer transition-all`}
+            className={`flex items-center ${collapsed ? "justify-center" : "gap-3"} p-2 rounded-xl hover:bg-white hover:shadow-sm cursor-pointer transition-all group`}
             onClick={() => !collapsed && setShowUserMenu(!showUserMenu)}
           >
-            {/* User Logo: Added flex-shrink-0 to prevent fading/squashing */}
             <div className="relative flex-shrink-0">
               <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center border border-gray-200 shadow-sm text-gray-600">
-                 <User2 className="w-5 h-5" />
+                 <User2 className="w-5 h-5 transition-all duration-300 text-gray-600 group-hover:text-blue-600 group-hover:scale-125" />
               </div>
               <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></span>
             </div>
             
-            {/* Text Fades Out Smoothly */}
             <div className={`flex-1 min-w-0 overflow-hidden transition-all duration-300 ${
                collapsed ? "w-0 opacity-0" : "w-auto opacity-100"
             }`}>
@@ -281,11 +282,8 @@ const AdminSidebar: React.FC = () => {
       {/* --- LOGOUT MODAL --- */}
       {showLogoutModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in">
-         
            <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden">
               <div className="p-6 text-center">
-               
-                
                  <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
                     <AlertTriangle className="w-8 h-8 text-red-600" />
                  </div>
