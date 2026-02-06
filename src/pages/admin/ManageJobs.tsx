@@ -3,10 +3,12 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '../../services/supabaseClient';
 import { useToast } from '../../context/ToastContext';
 import AdminResourceCard from './AdminResourceCard';
-import { 
-  Plus, Briefcase, MapPin, X, Loader2, Search, 
-  Archive, CheckCircle, Clock, Building2, 
-  Users, TrendingUp, DollarSign, Target, Sparkles, Filter
+import {
+  Plus, Briefcase, MapPin, X, Loader2, Search,
+  Archive, CheckCircle, Clock, Building2,
+  Users, TrendingUp, DollarSign, Target, Sparkles,
+  Filter, UploadCloud, Globe, Home, BriefcaseIcon, Send,
+  ShieldCheck
 } from 'lucide-react';
 import AdminPageLayout from '../../components/admin/AdminPageLayout';
 
@@ -16,16 +18,19 @@ const ManageJobs = () => {
   const [loading, setLoading] = useState(false);
   const [filterTab, setFilterTab] = useState<'active' | 'archived'>('active');
   
-  // Modal States
+  // Modal & File States
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [jobFile, setJobFile] = useState<File | null>(null);
+  const [filePreview, setFilePreview] = useState<string | null>(null);
+
+  // Applicants Modal States
   const [isApplicantsModalOpen, setIsApplicantsModalOpen] = useState(false);
   const [applicants, setApplicants] = useState<any[]>([]);
   const [fetchingApplicants, setFetchingApplicants] = useState(false);
   const [activeJobTitle, setActiveJobTitle] = useState('');
 
-  // 13 DEPARTMENTS FOR ALIGNMENT
   const departments = [
     'BSIT', 'BSCS', 'BSBA', 'BSHM', 'BSTM', 'BSOA', 
     'BSCrim', 'BSEd', 'BSPsych', 'BSA', 'BSEntrep', 
@@ -33,31 +38,59 @@ const ManageJobs = () => {
   ];
 
   const [formData, setFormData] = useState({
-  title: '', 
-  company: '', 
-  location: '', 
-  type: 'Full-time', // Employment Type (Full-time, Part-time)
-  work_type: 'On-site', // Work Setup (Remote, Hybrid)
-  category: 'BSIT', 
-  description: '', 
-  target_courses: [] as string[], // Array para sa pills
-  salary_range: ''
-});
-
-// Function para magdagdag ng Dept sa Pill list
-const addDept = (dept: string) => {
-  if (dept !== 'Select' && !formData.target_courses.includes(dept)) {
-    setFormData({ ...formData, target_courses: [...formData.target_courses, dept] });
-  }
-};
-
-// Function para mag-remove ng Dept
-const removeDept = (deptToRemove: string) => {
-  setFormData({
-    ...formData,
-    target_courses: formData.target_courses.filter(d => d !== deptToRemove)
+    title: '', 
+    company: '', 
+    location: '', 
+    type: 'Full-time', 
+    work_type: 'On-site', 
+    category: 'BSIT', 
+    description: '', 
+    target_courses: [] as string[], 
+    salary_range: '',
+    image_url: ''
   });
-};
+
+  // --- LOGIC FUNCTIONS ---
+  const addDept = (dept: string) => {
+    if (dept !== 'Select' && !formData.target_courses.includes(dept)) {
+      setFormData({ ...formData, target_courses: [...formData.target_courses, dept] });
+    }
+  };
+
+  const updateApplicationStatus = async (appId: string, applicantId: string, newStatus: string, jobTitle: string) => {
+    try {
+      // 1. Update ang application status
+      const { error: statusError } = await supabase
+        .from('job_applications')
+        .update({ status: newStatus })
+        .eq('id', appId);
+
+      if (statusError) throw statusError;
+
+      // 2. Gumawa ng notification para kay Alumni
+      const { error: notifError } = await supabase
+        .from('notifications')
+        .insert([{
+          user_id: applicantId,
+          title: 'Career Update',
+          message: `Your application for ${jobTitle} has been marked as ${newStatus.toUpperCase()}. Check your My Tracks for details!`,
+          type: 'job',
+          is_read: false
+        }]);
+
+      if (notifError) throw notifError;
+
+      showToast({ title: 'Status Updated', message: `Applicant is now ${newStatus}`, type: 'success' });
+      // Refresh applicants list
+      if (editingId) openApplicantsList(editingId, activeJobTitle);
+    } catch (err: any) {
+      showToast({ title: 'Update Failed', message: err.message, type: 'error' });
+    }
+  };
+
+  const removeDept = (deptToRemove: string) => {
+    setFormData({ ...formData, target_courses: formData.target_courses.filter(d => d !== deptToRemove) });
+  };
 
   useEffect(() => { fetchJobs(); }, []);
 
@@ -71,264 +104,209 @@ const removeDept = (deptToRemove: string) => {
     const { error } = await supabase.from('jobs').update({ status: newStatus }).eq('id', id);
     if (!error) {
       fetchJobs();
-      showToast({ 
-        title: newStatus === 'archived' ? 'Job Archived' : 'Job Restored', 
-        message: `Opportunity is now ${newStatus}.`, 
-        type: 'success' 
-      });
+      showToast({ title: newStatus === 'archived' ? 'Job Archived' : 'Job Restored', message: `Status updated to ${newStatus}.`, type: 'success' });
     }
   };
 
-  const openApplicantsList = async (jobId: string, jobTitle: string) => {
-    setIsApplicantsModalOpen(true);
-    setActiveJobTitle(jobTitle);
-    setFetchingApplicants(true);
-    try {
-      const { data } = await supabase
-        .from('job_applications')
-        .select('applied_at, profiles:alumni_id ( first_name, last_name, email, linkedin_url )')
-        .eq('job_id', jobId);
-      setApplicants(data || []);
-    } catch (err: any) {
-      showToast({ title: 'Error', message: err.message, type: 'error' });
-    } finally {
-      setFetchingApplicants(false);
-    }
-  };
+const openApplicantsList = async (jobId: string, jobTitle: string) => {
+  setIsApplicantsModalOpen(true);
+  setActiveJobTitle(jobTitle);
+  setFetchingApplicants(true);
+  try {
+    const { data, error } = await supabase
+      .from('job_applications')
+      .select(`
+        id,
+        alumni_id,
+        applied_at,
+        cover_letter,
+        portfolio_url,
+        status,
+        profiles!alumni_id ( first_name, last_name, email )
+      `) // Ginagamit ang '!' para i-force ang specific foreign key link
+      .eq('job_id', jobId);
+
+    if (error) throw error;
+    setApplicants(data || []);
+  } catch (err: any) {
+    showToast({ title: 'Fetch Error', message: err.message, type: 'error' });
+  } finally {
+    setFetchingApplicants(false);
+  }
+};
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     
+    let finalImageUrl = formData.image_url;
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Admin session required.");
+
+      // 1. Photo Upload Logic (Katulad ng Events)
+      if (jobFile) {
+        const filePath = `jobs/${Math.random()}.${jobFile.name.split('.').pop()}`;
+        await supabase.storage.from('campaigns').upload(filePath, jobFile);
+        const { data: { publicUrl } } = supabase.storage.from('campaigns').getPublicUrl(filePath);
+        finalImageUrl = publicUrl;
+      }
+
+      const payload = { ...formData, image_url: finalImageUrl, posted_by: user.id };
       const { error } = isEditing 
-        ? await supabase.from('jobs').update(formData).eq('id', editingId)
-        : await supabase.from('jobs').insert([{ ...formData, status: 'active' }]);
+        ? await supabase.from('jobs').update(payload).eq('id', editingId)
+        : await supabase.from('jobs').insert([{ ...payload, status: 'active' }]);
 
       if (error) throw error;
-
-      showToast({ 
-        title: isEditing ? 'Update Successful' : 'Job Launched!', 
-        message: isEditing ? 'Details have been updated.' : `${formData.title} is now live for alumni.`, 
-        type: 'success' 
-      });
-      
+      showToast({ title: isEditing ? 'Updated' : 'Launched!', message: 'Job posting is now updated.', type: 'success' });
       setIsModalOpen(false);
+      setFilePreview(null);
+      setJobFile(null);
       fetchJobs();
     } catch (err: any) {
-      showToast({ title: 'Post Failed', message: err.message, type: 'error' });
-    } finally {
-      setLoading(false);
-    }
+      showToast({ title: 'Error', message: err.message, type: 'error' });
+    } finally { setLoading(false); }
   };
 
   return (
-    <AdminPageLayout title="Job Board Manager" subtitle="Approve and manage career opportunities" icon={Briefcase}>
+    <AdminPageLayout title="Job Board Manager" subtitle="Manage campus career paths" icon={Briefcase}>
       
-      {/* 1. STATISTICS ROW */}
+      {/* 1. TOP ACTIONS */}
       <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
-        <div className="flex gap-3 w-full md:w-auto">
-           <div className="bg-white px-5 py-4 rounded-2xl border border-gray-100 shadow-sm flex-1 md:flex-none min-w-[140px]">
-              <p className="text-[10px] text-gray-400 uppercase font-black tracking-widest mb-1">Active Roles</p>
-              <p className="text-2xl font-black text-gray-800">{jobs.filter(j => j.status === 'active').length}</p>
-           </div>
-           <div className="bg-white px-5 py-4 rounded-2xl border border-gray-100 shadow-sm flex-1 md:flex-none min-w-[140px]">
-              <p className="text-[10px] text-gray-400 uppercase font-black tracking-widest mb-1">Applications</p>
-              <p className="text-2xl font-black text-blue-600">--</p>
-           </div>
+        <div className="flex bg-slate-100 p-1 rounded-2xl">
+          <button onClick={() => setFilterTab('active')} className={`px-6 py-2.5 rounded-xl text-xs font-black uppercase transition-all ${filterTab === 'active' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500'}`}>Active</button>
+          <button onClick={() => setFilterTab('archived')} className={`px-6 py-2.5 rounded-xl text-xs font-black uppercase transition-all ${filterTab === 'archived' ? 'bg-white text-amber-600 shadow-sm' : 'text-slate-500'}`}>Archived</button>
         </div>
         <button 
-          onClick={() => { setFormData({ title: '', company: '', location: '', type: 'Full-time', work_type: 'On-site', category: 'BSIT', description: '', target_courses: [], salary_range: '' }); setIsEditing(false); setIsModalOpen(true); }}
-          className="bg-blue-600 text-white px-8 py-3.5 rounded-2xl font-black flex items-center gap-2 hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all hover:-translate-y-0.5"
+          onClick={() => { setFormData({ title: '', company: '', location: '', type: 'Full-time', work_type: 'On-site', category: 'BSIT', description: '', target_courses: [], salary_range: '', image_url: '' }); setFilePreview(null); setIsEditing(false); setIsModalOpen(true); }}
+          className="bg-blue-600 text-white px-8 py-3.5 rounded-full font-black flex items-center gap-2 hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all"
         >
-          <Plus className="w-5 h-5" /> Launch New Job
+          <Plus className="w-5 h-5" /> New Career Opening
         </button>
       </div>
 
-      {/* 2. FILTER TABS */}
-      <div className="flex items-center justify-between mb-6 px-2">
-        <h3 className="text-lg font-black text-gray-800 flex items-center gap-2 uppercase tracking-tighter italic">
-          <TrendingUp className="w-5 h-5 text-blue-500" /> 
-          {filterTab === 'active' ? 'Live Opportunities' : 'Archived Path'}
-        </h3>
-        
-        <div className="flex bg-gray-100 p-1 rounded-xl shadow-inner">
-          <button 
-            onClick={() => setFilterTab('active')}
-            className={`px-6 py-2 text-xs font-black rounded-lg transition-all ${filterTab === 'active' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-400'}`}
-          >
-            ACTIVE
-          </button>
-          <button 
-            onClick={() => setFilterTab('archived')}
-            className={`px-6 py-2 text-xs font-black rounded-lg transition-all ${filterTab === 'archived' ? 'bg-white text-amber-600 shadow-sm' : 'text-gray-400'}`}
-          >
-            ARCHIVED
-          </button>
-        </div>
-      </div>
-
-      {/* 3. JOB CARDS GRID */}
-      <div className="grid md:grid-cols-3 gap-6">
-        {jobs.filter(j => j.status === filterTab).length === 0 ? (
-          <div className="col-span-3 py-20 text-center bg-white rounded-[3rem] border-2 border-dashed border-gray-100">
-             <Briefcase className="w-12 h-12 text-gray-200 mx-auto mb-3" />
-             <p className="text-gray-400 font-bold italic">No records found.</p>
-          </div>
-        ) : (
-          jobs.filter(j => j.status === filterTab).map(job => (
-            <AdminResourceCard 
-              key={job.id}
-              title={job.title}
-              subtitle={job.company}
-              category={job.target_course}
-              status={job.status}
-              onEdit={() => { setFormData(job); setEditingId(job.id); setIsEditing(true); setIsModalOpen(true); }}
-              onDelete={() => handleStatusToggle(job.id, job.status)}
-            >
-              <div className="mt-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-[10px] font-black text-slate-400 uppercase">
-                    <MapPin className="w-3 h-3 text-rose-500"/> {job.location}
-                  </div>
-                  <span className="px-2 py-0.5 bg-slate-100 text-slate-500 rounded-lg text-[9px] font-black uppercase">
-                    {job.type}
-                  </span>
-                </div>
-
-                <button 
-                  onClick={() => openApplicantsList(job.id, job.title)}
-                  className="w-full py-3 bg-blue-50 text-blue-600 rounded-xl text-[10px] font-black uppercase hover:bg-blue-600 hover:text-white transition-all flex items-center justify-center gap-2 border border-blue-100"
-                >
-                  <Users className="w-4 h-4" /> Track Applicants
-                </button>
-              </div>
-            </AdminResourceCard>
-          ))
-        )}
-      </div>
-
-      {/* 4. REFINED MODAL: POST OPPORTUNITY */}
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/90 backdrop-blur-md flex items-center justify-center p-4 z-[100] animate-in fade-in">
-          <div className="bg-white p-10 rounded-[3rem] w-full max-w-2xl shadow-2xl overflow-y-auto max-h-[90vh] relative">
-            <button onClick={() => setIsModalOpen(false)} className="absolute top-8 right-8 p-2 hover:bg-slate-100 rounded-full transition-transform hover:rotate-90"><X /></button>
-            
-            <div className="mb-8">
-              <h3 className="text-3xl font-black text-slate-900 uppercase tracking-tighter italic">
-                {isEditing ? 'Refine Posting' : 'Launch Opportunity'}
-              </h3>
-              <p className="text-sm text-slate-400 font-medium">Connect alumni with their next career milestone.</p>
+      {/* TALENT PLACEMENT OVERVIEW */}
+      <div className="bg-gradient-to-r from-blue-600 to-indigo-700 p-8 rounded-[2.5rem] text-white shadow-xl mb-8 flex items-center justify-between overflow-hidden relative">
+        <div className="relative z-10">
+          <h2 className="text-2xl font-black uppercase tracking-tighter italic">Talent Placement Overview</h2>
+          <p className="text-blue-100 text-xs font-bold opacity-80 uppercase tracking-widest mt-1">Measuring Linker College recruitment impact</p>
+          <div className="flex gap-8 mt-6">
+            <div>
+              <p className="text-[10px] font-black text-blue-200 uppercase">Employment Rate</p>
+              <p className="text-3xl font-black italic">84%</p>
             </div>
+            <div className="w-[1px] h-10 bg-white/20 my-auto"></div>
+            <div>
+              <p className="text-[10px] font-black text-blue-200 uppercase">Top Hiring Partners</p>
+              <p className="text-sm font-bold mt-1">Google PH, Icp, Val...</p>
+            </div>
+          </div>
+        </div>
+        <TrendingUp className="w-32 h-32 absolute -right-4 opacity-10 rotate-12" />
+      </div>
+
+      {/* 2. JOB GRID */}
+      <div className="grid md:grid-cols-3 gap-6">
+        {jobs.filter(j => j.status === filterTab).map(job => (
+          <AdminResourceCard 
+            key={job.id} title={job.title} subtitle={job.company} category={job.category} status={job.status} image={job.image_url}
+            onEdit={() => { setFormData(job); setEditingId(job.id); setIsEditing(true); setIsModalOpen(true); }}
+            onDelete={() => handleStatusToggle(job.id, job.status)}
+          >
+            <div className="mt-4 space-y-3">
+              <div className="flex items-center justify-between text-[10px] font-black text-slate-400 uppercase">
+                <div className="flex items-center gap-1"><MapPin className="w-3 h-3 text-rose-500"/> {job.location}</div>
+                <div className="bg-slate-100 px-2 py-0.5 rounded text-slate-600">{job.work_type}</div>
+              </div>
+              <button onClick={() => openApplicantsList(job.id, job.title)} className="w-full py-3 bg-blue-50 text-blue-600 rounded-xl text-[10px] font-black uppercase hover:bg-blue-600 hover:text-white transition-all border border-blue-100 flex items-center justify-center gap-2">
+                <Users className="w-4 h-4" /> Track Applications
+              </button>
+            </div>
+          </AdminResourceCard>
+        ))}
+      </div>
+
+      {/* 3. MODAL: POST JOB */}
+      {isModalOpen && (
+        <div className="fixed inset-0 bg-slate-900/90 backdrop-blur-md flex items-center justify-center p-4 z-[100] animate-in fade-in overflow-y-auto">
+          <div className="bg-white p-10 rounded-[3rem] w-full max-w-2xl shadow-2xl relative my-auto">
+            <button onClick={() => setIsModalOpen(false)} className="absolute top-8 right-8 p-2 hover:bg-slate-100 rounded-full transition-transform hover:rotate-90"><X /></button>
+            <h3 className="text-3xl font-black text-slate-900 uppercase tracking-tighter italic mb-8">{isEditing ? 'Refine Posting' : 'Launch Opportunity'}</h3>
 
             <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Job Title */}
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Position Title</label>
-                <div className="relative">
-                   <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
-{/* */}
-<input 
-  className="w-full pl-11 p-4 bg-slate-50 rounded-2xl border-2 border-transparent font-bold outline-none focus:border-blue-500/20 focus:bg-white focus:ring-4 focus:ring-blue-500/10 transition-all duration-300" 
-  value={formData.title} 
-  onChange={e => setFormData({...formData, title: e.target.value})} 
-  required 
-  placeholder="e.g., Senior Software Developer" 
-/>                </div>
+              {/* Image Upload Box */}
+              <div className="h-40 bg-slate-50 rounded-[2rem] border-2 border-dashed border-slate-200 flex items-center justify-center overflow-hidden relative group cursor-pointer">
+                {filePreview || formData.image_url ? <img src={filePreview || formData.image_url} className="w-full h-full object-cover" /> : <div className="text-center text-slate-400"><UploadCloud className="mx-auto mb-1"/><p className="text-[10px] font-black uppercase">Company Banner / Logo</p></div>}
+                <input type="file" accept="image/*" className="absolute inset-0 opacity-0 cursor-pointer" onChange={e => { const f = e.target.files?.[0]; if (f) { setJobFile(f); setFilePreview(URL.createObjectURL(f)); } }} />
               </div>
 
-              {/* Company & Location */}
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Company Name</label>
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase text-slate-400 ml-2">Job Title</label>
+                  <input className="w-full p-4 bg-slate-50 rounded-full font-bold outline-none focus:ring-2 focus:ring-blue-100" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} required />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase text-slate-400 ml-2">Company</label>
+                  <input className="w-full p-4 bg-slate-50 rounded-full font-bold outline-none focus:ring-2 focus:ring-blue-100" value={formData.company} onChange={e => setFormData({...formData, company: e.target.value})} required />
+                </div>
+              </div>
+
+              {/* SPLIT LOCATION & WORK SETUP */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase text-slate-400 ml-2">Work Location</label>
                   <div className="relative">
-                    <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
-                    <input className="w-full pl-11 p-4 bg-slate-50 rounded-2xl border-none font-bold outline-none focus:ring-2 focus:ring-blue-100 transition-all" value={formData.company} onChange={e => setFormData({...formData, company: e.target.value})} required placeholder="Google PH" />
+                    <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
+                    <input className="w-full pl-11 p-4 bg-slate-50 rounded-full font-bold outline-none" value={formData.location} onChange={e => setFormData({...formData, location: e.target.value})} placeholder="e.g., Manila, PH" />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-  <div className="space-y-2">
-    <label className="text-[10px] font-black uppercase text-slate-400 ml-2">Work Location</label>
-    <input className="w-full p-4 bg-slate-50 rounded-full border-none font-bold outline-none focus:ring-2 focus:ring-blue-100" 
-      value={formData.location} onChange={e => setFormData({...formData, location: e.target.value})} placeholder="City, Country" />
-  </div>
-  <div className="space-y-2">
-    <label className="text-[10px] font-black uppercase text-slate-400 ml-2">Work Setup</label>
-    <select className="w-full p-4 bg-slate-50 rounded-full font-bold appearance-none outline-none" 
-      value={formData.work_type} onChange={e => setFormData({...formData, work_type: e.target.value})}>
-      <option value="On-site"> On-site</option>
-      <option value="Remote"> Remote</option>
-      <option value="Hybrid"> Hybrid</option>
-    </select>
-  </div>
-</div>
-              </div>
-
-              {/* Type, Salary, and Course Alignment */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Employment Type</label>
-                  <select className="w-full p-4 bg-slate-50 rounded-2xl font-bold appearance-none outline-none border-none focus:ring-2 focus:ring-blue-100" value={formData.type} onChange={e => setFormData({...formData, type: e.target.value})}>
-                    <option>Full-time</option><option>Part-time</option><option>Contract</option><option>Remote</option>
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase text-slate-400 ml-2">Work Setup</label>
+                  <select className="w-full p-4 bg-slate-50 rounded-full font-bold appearance-none outline-none" value={formData.work_type} onChange={e => setFormData({...formData, work_type: e.target.value})}>
+                    <option value="On-site">On-site</option><option value="Remote">Remote</option><option value="Hybrid">Hybrid</option>
                   </select>
                 </div>
-                <div className="space-y-2">
-                   <label className="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Est. Salary Range</label>
-                   <div className="relative">
-                      <DollarSign className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-500" />
-                    {/* */}
-<input 
-  type="text"
-  className="w-full pl-11 p-4 bg-emerald-50 text-emerald-700 rounded-2xl border-none font-bold outline-none focus:ring-2 focus:ring-emerald-100 transition-all" 
-  value={formData.salary_range} 
-  onChange={e => {
-    // 1. Validation: Pinapayagan lang ang numero (bawal letters)
-    const val = e.target.value.replace(/[^0-9]/g, '');
-    setFormData({...formData, salary_range: val});
-  }} 
-  placeholder="00000" 
-/>                   </div>
+              </div>
+
+              {/* SALARY VALIDATION: NUMBERS ONLY */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase text-slate-400 ml-2">Employment Type</label>
+                  <select className="w-full p-4 bg-slate-50 rounded-full font-bold outline-none" value={formData.type} onChange={e => setFormData({...formData, type: e.target.value})}>
+                    <option>Full-time</option><option>Part-time</option><option>Contract</option><option>Internship</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase text-slate-400 ml-2">Monthly Salary (₱)</label>
+                  <div className="relative">
+                    <DollarSign className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-500" />
+                    <input className="w-full pl-11 p-4 bg-emerald-50 text-emerald-700 rounded-full font-bold outline-none" placeholder="00000" value={formData.salary_range} onChange={e => setFormData({...formData, salary_range: e.target.value.replace(/[^0-9]/g, '')})} />
+                  </div>
                 </div>
               </div>
 
-              {/* 13 COURSES ALIGNMENT */}
+              {/* MULTI-SELECT DEPARTMENT PILLS */}
               <div className="space-y-3">
-  <label className="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Target Departments (Multi-select)</label>
-  
-  {/* Display selected pills */}
-  <div className="flex flex-wrap gap-2 mb-2">
-    {formData.target_courses.map(dept => (
-      <span key={dept} className="bg-blue-600 text-white pl-4 pr-2 py-1.5 rounded-full text-[10px] font-black flex items-center gap-2 shadow-lg shadow-blue-100 animate-in zoom-in">
-        {dept}
-        <button type="button" onClick={() => removeDept(dept)} className="hover:bg-blue-700 rounded-full p-0.5 transition-colors">
-          <X className="w-3 h-3" />
-        </button>
-      </span>
-    ))}
-    {formData.target_courses.length === 0 && <p className="text-[10px] italic text-slate-300 ml-2">No departments selected yet...</p>}
-  </div>
-
-  {/* Dropdown to add */}
-  <select 
-    className="w-full p-4 bg-blue-50 text-blue-600 rounded-full font-black appearance-none outline-none border-none focus:ring-2 focus:ring-blue-100 shadow-sm"
-    onChange={(e) => { addDept(e.target.value); e.target.value = 'Select'; }}
-  >
-    <option value="Select">Add Department +</option>
-    {departments.map(dept => (
-      <option key={dept} value={dept}>{dept} Graduates</option>
-    ))}
-  </select>
-</div>
-
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Job Description & Requirements</label>
-                <textarea rows={4} className="w-full p-4 bg-slate-50 rounded-2xl border-none font-medium text-sm text-slate-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all resize-none" value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} placeholder="Detail the roles, responsibilities, and qualifications..." />
+                <label className="text-[9px] font-black uppercase text-slate-400 ml-2 tracking-widest">Target Departments (Multi-select)</label>
+                <div className="flex flex-wrap gap-2 p-2 bg-slate-50 rounded-[1.5rem] min-h-[40px]">
+                  {formData.target_courses.map(dept => (
+                    <span key={dept} className="bg-blue-600 text-white pl-4 pr-2 py-1.5 rounded-full text-[10px] font-black flex items-center gap-2 animate-in zoom-in">
+                      {dept} <button type="button" onClick={() => removeDept(dept)}><X className="w-3 h-3"/></button>
+                    </span>
+                  ))}
+                </div>
+                <select className="w-full p-4 bg-blue-50 text-blue-600 rounded-full font-black appearance-none outline-none" onChange={e => { addDept(e.target.value); e.target.value = 'Select'; }}>
+                  <option value="Select">Add Department Graduates +</option>
+                  {departments.map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
               </div>
-              
-              <div className="flex gap-4 pt-4">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-5 bg-slate-100 rounded-full font-black text-slate-400 uppercase text-[10px] tracking-widest hover:bg-slate-200 transition-all">Discard</button>
-                <button type="submit" disabled={loading} className="flex-[2] py-5 bg-blue-600 text-white rounded-full font-black shadow-2xl hover:bg-blue-700 uppercase text-[10px] tracking-widest shadow-blue-100 transition-all hover:-translate-y-1">
-                  {loading ? <Loader2 className="animate-spin mx-auto"/> : (isEditing ? 'Save Changes' : 'Launch Posting Now')}
+
+              <textarea rows={3} className="w-full p-6 bg-slate-50 rounded-[2rem] border-none font-medium text-sm text-slate-600 outline-none resize-none" placeholder="Requirements & Job Description..." value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} />
+
+              <div className="flex gap-4">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-5 bg-slate-100 rounded-full font-black text-slate-400 uppercase text-[10px]">Discard</button>
+                <button type="submit" disabled={loading} className="flex-[2] py-5 bg-blue-600 text-white rounded-full font-black shadow-xl hover:bg-blue-700 uppercase text-[10px]">
+                  {loading ? <Loader2 className="animate-spin mx-auto"/> : 'Launch Posting Now'}
                 </button>
               </div>
             </form>
@@ -336,46 +314,101 @@ const removeDept = (deptToRemove: string) => {
         </div>
       )}
 
-      {/* 5. APPLICANTS MODAL (Design Consistency) */}
+      {/* 4. APPLICANTS MODAL: SUBMITTED APPLICATIONS */}
       {isApplicantsModalOpen && (
         <div className="fixed inset-0 bg-slate-900/90 backdrop-blur-md flex items-center justify-center p-4 z-[120] animate-in fade-in">
           <div className="bg-white w-full max-w-lg rounded-[3rem] shadow-2xl overflow-hidden">
-            <div className="p-8 border-b border-gray-100 flex justify-between items-center">
-              <div>
-                <h3 className="text-2xl font-black text-slate-900 tracking-tighter">Applicants Tracking</h3>
-                <p className="text-[10px] text-blue-600 font-black uppercase tracking-widest mt-1 italic">{activeJobTitle}</p>
+            <div className="p-8 border-b border-gray-100 bg-white">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h3 className="text-2xl font-black text-slate-900 tracking-tighter uppercase">Submitted Applications</h3>
+                  <p className="text-[10px] text-blue-600 font-black uppercase tracking-widest mt-1">{activeJobTitle}</p>
+                </div>
+                <button onClick={() => setIsApplicantsModalOpen(false)} className="p-2 hover:bg-slate-100 rounded-full text-gray-400"><X /></button>
               </div>
-              <button onClick={() => setIsApplicantsModalOpen(false)} className="p-2 hover:bg-slate-100 rounded-full text-gray-400"><X /></button>
+              <div className="mt-4">
+                <div className="bg-white px-5 py-4 rounded-2xl border border-gray-100 shadow-sm">
+                  <p className="text-[10px] text-gray-400 uppercase font-black tracking-widest mb-1">Hired Success</p>
+                  <p className="text-2xl font-black text-emerald-600">
+                    {applicants.filter(a => a.status === 'hired').length || '0'}
+                  </p>
+                </div>
+              </div>
             </div>
-            <div className="p-6 max-h-[400px] overflow-y-auto space-y-4">
+            
+            <div className="p-6 max-h-[450px] overflow-y-auto space-y-6 bg-slate-50">
               {fetchingApplicants ? (
                 <div className="flex justify-center p-10"><Loader2 className="animate-spin text-blue-600" /></div>
               ) : applicants.length === 0 ? (
-                <div className="text-center py-10"><Users className="w-12 h-12 text-slate-200 mx-auto mb-3" /><p className="text-slate-400 font-medium italic">No applications recorded.</p></div>
+                <div className="text-center py-10 font-bold text-slate-400">No applications found.</div>
               ) : (
                 applicants.map((app, i) => (
-                  <div key={i} className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                    <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-black">
-                        {app.profiles?.first_name?.charAt(0)}
+                  <div key={i} className="p-6 bg-white rounded-[2rem] border border-slate-100 space-y-4 shadow-sm">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-12 h-12 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-black">
+                          {app.profiles?.first_name?.charAt(0)}
+                        </div>
+                       
+<p className="font-black text-slate-900 leading-none">
+  {app.profiles?.first_name} {app.profiles?.last_name}
+</p>
+
+
+<p className="text-[10px] font-bold text-blue-600 mt-1 uppercase tracking-widest">
+  {app.profiles?.email}
+</p>
                       </div>
-                      <div>
-                        <p className="text-sm font-black text-slate-900">{app.profiles?.first_name} {app.profiles?.last_name}</p>
-                        <p className="text-[10px] font-bold text-slate-400">{app.profiles?.email}</p>
+                      <div className="flex gap-1">
+                         <button onClick={() => updateApplicationStatus(app.id, app.alumni_id, 'reviewed', activeJobTitle)} className={`p-2 rounded-lg transition-all ${app.status === 'reviewed' ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-600 hover:bg-blue-100'}`} title="Mark as Reviewed"><CheckCircle className="w-4 h-4"/></button>
+                         <button onClick={() => updateApplicationStatus(app.id, app.alumni_id, 'shortlisted', activeJobTitle)} className={`p-2 rounded-lg transition-all ${app.status === 'shortlisted' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'}`} title="Shortlist Candidate"><TrendingUp className="w-4 h-4"/></button>
+                         <button
+                           onClick={() => {
+                             if(window.confirm("Confirm hiring this alumni? This will update their profile status.")) {
+                               updateApplicationStatus(app.id, app.alumni_id, 'hired', activeJobTitle);
+                             }
+                           }}
+                           className={`p-2 rounded-lg transition-all ${app.status === 'hired' ? 'bg-emerald-600 text-white shadow-lg' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'}`}
+                           title="Mark as Hired"
+                         >
+                           <ShieldCheck className="w-4 h-4"/>
+                         </button>
                       </div>
                     </div>
-                    {app.profiles?.linkedin_url && (
-                      <a href={app.profiles.linkedin_url} target="_blank" rel="noreferrer" className="p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 shadow-md transition-all">
-                         <Users className="w-4 h-4" />
-                      </a>
-                    )}
+
+                    <div className="bg-slate-50 p-4 rounded-2xl border border-dashed border-slate-200">
+                      <p className="text-[9px] font-black text-blue-400 uppercase tracking-widest mb-2">Statement of Interest</p>
+                      <p className="text-xs text-slate-600 leading-relaxed font-medium">"{app.cover_letter || 'No profile statement provided.'}"</p>
+                    </div>
+
+                    <div className="flex gap-2">
+                       {/* PORTFOLIO BUTTON */}
+                       {app.portfolio_url && (
+                         <a href={app.portfolio_url} target="_blank" rel="noreferrer" className="flex-1 py-3 bg-blue-50 text-blue-600 rounded-xl text-[10px] font-black uppercase text-center flex items-center justify-center gap-2 hover:bg-blue-100 transition-all border border-blue-100">
+                           <Globe className="w-3.5 h-3.5"/> View Portfolio
+                         </a>
+                       )}
+                       <button
+                         onClick={() => {
+                           const msg = prompt("Enter interview details (Date, Time, Link):");
+                           if (msg) updateApplicationStatus(app.id, app.alumni_id, 'shortlisted', activeJobTitle);
+                         }}
+                         className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase text-center flex items-center justify-center gap-2 hover:bg-blue-700 transition-all"
+                       >
+                         <Send className="w-3.5 h-3.5"/> Schedule Interview
+                       </button>
+                       <a href={`mailto:${app.profiles?.email}`} className="px-4 py-3 bg-slate-100 text-slate-600 rounded-xl flex items-center justify-center hover:bg-slate-200">
+                         <Users className="w-4 h-4"/>
+                       </a>
+                    </div>
                   </div>
                 ))
               )}
             </div>
-            <div className="p-6 bg-slate-50 border-t border-gray-100 flex items-center justify-between">
-              <span className="text-[10px] font-black text-slate-400 uppercase">{applicants.length} Candidates</span>
-              <button onClick={() => window.print()} className="bg-slate-900 text-white px-5 py-2 rounded-xl text-[10px] font-black uppercase">Export PDF</button>
+
+            <div className="p-6 bg-white border-t border-gray-100 flex items-center justify-between">
+              <span className="text-[10px] font-black text-slate-400 uppercase">{applicants.length} Total Candidates</span>
+              <button onClick={() => window.print()} className="bg-slate-100 text-slate-600 px-5 py-2 rounded-xl text-[10px] font-black uppercase hover:bg-slate-200 transition-all">Print Report</button>
             </div>
           </div>
         </div>

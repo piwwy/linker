@@ -2,12 +2,12 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import {
-  Briefcase, 
-  BarChart3, 
- 
-  Megaphone, 
+  Briefcase,
+  BarChart3,
+
+  Megaphone,
   FileText,
- 
+
 } from 'lucide-react';
 
 
@@ -28,17 +28,19 @@ import PendingApproval from './pages/PendingApproval';
 import Onboarding from './pages/Onboarding';
 // REMOVED: import AdminLogin from './pages/AdminLogin'; <-- DELETE THIS
 import SignUpOptions from './pages/SignUpOptions';
+import AuthCallback from './pages/AuthCallback';
 
 // --- ADMIN PAGES (Matched with your specific filenames) ---
 import RegistrationApprovals from './pages/admin/RegistrationApprovals'; // Note: small 'a'
 import AllAlumniRecords from './pages/admin/AllAlumniRecords';
 import MasterListUpload from './pages/admin/MasterListUpload';
-import ManageJobs from './pages/admin/ManageJobs'; 
+import ManageJobs from './pages/admin/ManageJobs';
+import AdminUsers from './pages/admin/AdminUsers';
 
 // -- navbar for alumni 
 import AlumniDirectory from './pages/alumni/AlumniDirectory';
 import AlumniCommunity from './pages/alumni/AlumniCommunity';
-import AlumniResources from './pages/alumni/AlumniResources'; 
+import AlumniResources from './pages/alumni/AlumniResources';
 import AlumniProfile from './components/alumni/AlumniProfile';
 
 // alumni
@@ -116,7 +118,7 @@ const ModulePlaceholder: React.FC<{ title: string; module: string }> = ({ title,
 function AppRoutes() {
   return (
     <Routes>
-     {/* PUBLIC ROUTES */}
+      {/* PUBLIC ROUTES */}
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
@@ -124,131 +126,135 @@ function AppRoutes() {
       <Route path="/pending-approval" element={<PendingApproval />} />
       <Route path="/onboarding" element={<Onboarding />} />
       <Route path="/signup-options" element={<SignUpOptions />} />
-         <Route path="donate" element={<PublicDonationPage />} />
-   
+      <Route path="/auth/callback" element={<AuthCallback />} />
+      <Route path="donate" element={<PublicDonationPage />} />
+
       {/* =========================================================
     ADMIN PORTAL 
    ========================================================= */}
-<Route path="/admin/*" element={
-  <ProtectedRoute allowedRoles={['admin', 'registrar']}>
-    <DashboardLayout>
-      <Routes>
-    <Route path="dashboard" element={<DashboardAdmin />} />
+      <Route path="/admin/*" element={
+        <ProtectedRoute allowedRoles={['admin', 'registrar']}>
+          <DashboardLayout>
+            <Routes>
+              <Route path="dashboard" element={<DashboardAdmin />} />
 
-    {/* MATCHING SIDEBAR PATHS: */}
-    
-    {/* Sidebar: /admin/approvals */}
-    <Route path="approvals" element={<RegistrationApprovals />} /> 
+              {/* MATCHING SIDEBAR PATHS: */}
 
-    {/* Sidebar: /admin/records */}
-    <Route path="records" element={<AllAlumniRecords />} /> 
+              {/* Sidebar: /admin/approvals */}
+              <Route path="approvals" element={<RegistrationApprovals />} />
 
-    {/* Sidebar: /admin/upload */}
-    <Route path="upload" element={<MasterListUpload />} />
+              {/* Sidebar: /admin/records */}
+              <Route path="records" element={<AllAlumniRecords />} />
 
-  {/* 3. Philanthropy / Donations */}
+              {/* Sidebar: /admin/upload */}
+              <Route path="upload" element={<MasterListUpload />} />
+
+              {/* Sidebar: /admin/users - View all registered users */}
+              <Route path="users" element={<AdminUsers />} />
+
+              {/* 3. Philanthropy / Donations */}
               <Route path="donations" element={<DonationManager />} />
 
-        {/* 3. Career Tracking & Analytics (NEW - Gamit ang Layout) */}
-        <Route path="tracking/career" element={
-          <AdminPageLayout 
-            title="Career Tracking" 
-            subtitle="Monitor alumni employment status and progress"
-            icon={Briefcase}
-          />
-        } />
-        <Route path="tracking/analytics" element={
-          <AdminPageLayout 
-            title="Data Analytics" 
-            subtitle="Visual reports and demographics"
-            icon={BarChart3}
-          />
-        } />
+              {/* 3. Career Tracking & Analytics (NEW - Gamit ang Layout) */}
+              <Route path="tracking/career" element={
+                <AdminPageLayout
+                  title="Career Tracking"
+                  subtitle="Monitor alumni employment status and progress"
+                  icon={Briefcase}
+                />
+              } />
+              <Route path="tracking/analytics" element={
+                <AdminPageLayout
+                  title="Data Analytics"
+                  subtitle="Visual reports and demographics"
+                  icon={BarChart3}
+                />
+              } />
 
-       {/* IPALIT ITO PARA GUMANA NA ANG FILE MO: */}
-<Route path="jobs/board" element={<ManageJobs />} />
-      
-       
-        {/* 6. Communication & Reports */}
-        <Route path="communication/email" element={
-          <AdminPageLayout 
-            title="Email Blasts" 
-            subtitle="Send announcements to alumni batches"
-            icon={Megaphone}
-          />
-        } />
-        <Route path="reports" element={
-          <AdminPageLayout 
-            title="System Reports" 
-            subtitle="Downloadable PDF and Excel reports"
-            icon={FileText}
-          />
-        } />
-         <Route path="events/calendar" element={<ManageEvents />} />
+              {/* IPALIT ITO PARA GUMANA NA ANG FILE MO: */}
+              <Route path="jobs/board" element={<ManageJobs />} />
 
-        <Route path="reports" element={<ReportGenerator />} />
-        <Route path="train-ai" element={<TrainAI />} />
-        <Route path="collections" element={<DonationCollections />} />
-        <Route path="audit-trail" element={<AuditTrail />} />
 
-        
+              {/* 6. Communication & Reports */}
+              <Route path="communication/email" element={
+                <AdminPageLayout
+                  title="Email Blasts"
+                  subtitle="Send announcements to alumni batches"
+                  icon={Megaphone}
+                />
+              } />
+              <Route path="reports" element={
+                <AdminPageLayout
+                  title="System Reports"
+                  subtitle="Downloadable PDF and Excel reports"
+                  icon={FileText}
+                />
+              } />
+              <Route path="events/calendar" element={<ManageEvents />} />
 
-        {/* Catch-all: Ito ang dahilan kung bakit bumabalik sa dashboard dati. 
+              <Route path="reports" element={<ReportGenerator />} />
+              <Route path="train-ai" element={<TrainAI />} />
+              <Route path="collections" element={<DonationCollections />} />
+              <Route path="audit-trail" element={<AuditTrail />} />
+
+
+
+              {/* Catch-all: Ito ang dahilan kung bakit bumabalik sa dashboard dati. 
             Ngayon, gagana na ang mga nasa taas kaya hindi na ito tatamaan agad. */}
-        <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
-      </Routes>
-    </DashboardLayout>
-  </ProtectedRoute>
-} />
+              <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
+            </Routes>
+          </DashboardLayout>
+        </ProtectedRoute>
+      } />
       {/* =========================================================
           SUPER ADMIN PORTAL
          ========================================================= */}
       <Route path="/superadmin/*" element={
-          <ProtectedRoute allowedRoles={['superadmin']}>
-            <DashboardLayout>
-              <Routes>
-                <Route path="dashboard" element={<ModulePlaceholder title="Super Admin Dashboard" module="SuperAdmin" />} />
-                <Route path="settings" element={<ModulePlaceholder title="System Settings" module="SuperAdmin" />} />
-                <Route path="*" element={<Navigate to="/superadmin/dashboard" replace />} />
-              </Routes>
-            </DashboardLayout>
-          </ProtectedRoute>
+        <ProtectedRoute allowedRoles={['superadmin']}>
+          <DashboardLayout>
+            <Routes>
+              <Route path="dashboard" element={<ModulePlaceholder title="Super Admin Dashboard" module="SuperAdmin" />} />
+              <Route path="settings" element={<ModulePlaceholder title="System Settings" module="SuperAdmin" />} />
+              <Route path="*" element={<Navigate to="/superadmin/dashboard" replace />} />
+            </Routes>
+          </DashboardLayout>
+        </ProtectedRoute>
       } />
 
-     {/* =========================================================
+      {/* =========================================================
     ALUMNI PORTAL (Using New Upwork-Style Layout)
    ========================================================= */}
-<Route path="/alumni/*" element={
-  <ProtectedRoute allowedRoles={['alumni']}>
-    {/* DITO NATIN PINALITAN: */}
-    <AlumniLayout> 
-      <Routes>
-        <Route path="dashboard" element={<AlumniDashboard />} />
-        <Route path="profile" element={<AlumniProfile />} />
-        
-        <Route path="settings" element={<ModulePlaceholder title="Account Settings" module="Alumni" />} />
-        <Route path="events" element={<AlumniEvents />} />
-     
-        <Route path="*" element={<Navigate to="/alumni/dashboard" replace />} />
+      <Route path="/alumni/*" element={
+        <ProtectedRoute allowedRoles={['alumni']}>
+          {/* DITO NATIN PINALITAN: */}
+          <AlumniLayout>
+            <Routes>
+              <Route path="dashboard" element={<AlumniDashboard />} />
+              <Route path="profile" element={<AlumniProfile />} />
+
+              <Route path="settings" element={<ModulePlaceholder title="Account Settings" module="Alumni" />} />
+              <Route path="events" element={<AlumniEvents />} />
+
+              <Route path="*" element={<Navigate to="/alumni/dashboard" replace />} />
 
 
 
 
 
 
-        {/* New Alumni Navbar Links */}
+              {/* New Alumni Navbar Links */}
 
-          <Route path="directory" element={<AlumniDirectory />} />
-          <Route path="donations" element={<AlumniDonations />} />
-        
-          <Route path="jobs" element={<AlumniJobs />} /> {/* Updated */}
+              <Route path="directory" element={<AlumniDirectory />} />
+              <Route path="donations" element={<AlumniDonations />} />
 
-          <Route path="forum" element={<AlumniCommunity />} />
-          <Route path="resources" element={<AlumniResources />} />
-      </Routes>
-    </AlumniLayout>
-  </ProtectedRoute>
-} />
+              <Route path="jobs" element={<AlumniJobs />} /> {/* Updated */}
+
+              <Route path="forum" element={<AlumniCommunity />} />
+              <Route path="resources" element={<AlumniResources />} />
+            </Routes>
+          </AlumniLayout>
+        </ProtectedRoute>
+      } />
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
@@ -258,12 +264,12 @@ function AppRoutes() {
 function App() {
   return (
     <Router>
-    <ToastProvider>
-      <AuthProvider>
-        <NotificationProvider>
-          <AppRoutes />
-        </NotificationProvider>
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <NotificationProvider>
+            <AppRoutes />
+          </NotificationProvider>
+        </AuthProvider>
       </ToastProvider>
     </Router>
   );

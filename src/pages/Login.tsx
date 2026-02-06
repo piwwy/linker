@@ -23,9 +23,7 @@ export default function Login() {
     setLoading(true);
 
     try {
-      console.log('🔐 Attempting login for:', email);
-
-      // 1. Authenticate with Supabase Auth (Email/Pass check only)
+      // 1. Authenticate with Supabase Auth
       const { data: { user }, error: authError } = await supabase.auth.signInWithPassword({
         email,
         password,
@@ -33,8 +31,6 @@ export default function Login() {
 
       if (authError) throw new Error("Invalid email or password.");
       if (!user) throw new Error("User not found.");
-
-      console.log('✅ Auth successful, fetching profile role...');
 
       // 2. Fetch Profile to check ROLE and STATUS
       const { data: profile, error: profileError } = await supabase
@@ -44,32 +40,27 @@ export default function Login() {
         .single();
 
       if (profileError || !profile) {
-        // Fallback: Kung wala pang profile record pero nasa auth na
-        console.error("Profile missing:", profileError);
         throw new Error("Profile not found. Please register first.");
       }
 
       showToast('success', 'Login Successful', `Welcome back, ${profile.first_name || 'User'}!`);
 
-      // 3. INTELLIGENT REDIRECT (The "Traffic Enforcer")
+      // 3. INTELLIGENT REDIRECT
       setTimeout(() => {
-        // A. ADMIN & STAFF
         if (['admin', 'registrar'].includes(profile.role)) {
           navigate('/admin/dashboard', { replace: true });
           return;
         }
 
-        // B. SUPER ADMIN
         if (profile.role === 'superadmin') {
           navigate('/superadmin/dashboard', { replace: true });
           return;
         }
 
-        // C. ALUMNI
         if (profile.role === 'alumni') {
           switch (profile.status) {
             case 'verified':
-              navigate('/alumni/dashboard', { replace: true }); // Diretso dashboard muna, pwede mo ibalik 2FA later
+              navigate('/alumni/dashboard', { replace: true });
               break;
             case 'pending_approval':
               navigate('/pending-approval', { replace: true });
@@ -79,19 +70,15 @@ export default function Login() {
               showToast('error', 'Access Denied', 'Your application was declined.');
               break;
             default:
-              // Kung bagong register at walang status or 'pending' default
               navigate('/onboarding', { replace: true });
           }
           return;
         }
 
-        // D. Unknown Role
         throw new Error("Role not recognized. Contact support.");
-
       }, 1500);
 
     } catch (err: any) {
-      console.error('❌ Login Error:', err);
       showToast('error', 'Login Failed', err.message);
       if (err.message.includes("declined")) {
         await supabase.auth.signOut();
@@ -103,13 +90,12 @@ export default function Login() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-blue-100 px-4 font-sans relative">
-      
+
       {/* Toast Notification */}
       {toast && toast.show && (
-        <div className={`fixed top-6 right-6 z-50 flex items-start gap-3 px-4 py-3 rounded-xl shadow-2xl border animate-in slide-in-from-right duration-300 max-w-sm w-full bg-white ${
-          toast.type === 'success' ? 'border-green-500' : 
-          toast.type === 'warning' ? 'border-yellow-500' : 'border-red-500'
-        }`}>
+        <div className={`fixed top-6 right-6 z-50 flex items-start gap-3 px-4 py-3 rounded-xl shadow-2xl border animate-in slide-in-from-right duration-300 max-w-sm w-full bg-white ${toast.type === 'success' ? 'border-green-500' :
+            toast.type === 'warning' ? 'border-yellow-500' : 'border-red-500'
+          }`}>
           <div className={`mt-0.5 ${toast.type === 'success' ? 'text-green-600' : toast.type === 'warning' ? 'text-yellow-600' : 'text-red-600'}`}>
             {toast.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : toast.type === 'warning' ? <AlertTriangle className="w-5 h-5" /> : <X className="w-5 h-5" />}
           </div>
@@ -122,14 +108,14 @@ export default function Login() {
 
       <div className="max-w-md w-full">
         <div className="bg-white rounded-2xl shadow-xl p-8 border border-white/50">
-          
+
           {/* Header */}
           <div className="text-center mb-8">
             <div className="flex justify-center mb-4">
-              <img 
-                src="/images/Linker College Of The Philippines.png" 
-                alt="Logo" 
-                className="h-20 w-20 object-contain drop-shadow-sm hover:scale-105 transition-transform" 
+              <img
+                src="/images/Linker College Of The Philippines.png"
+                alt="Logo"
+                className="h-20 w-20 object-contain drop-shadow-sm hover:scale-105 transition-transform"
               />
             </div>
             <h1 className="text-xl font-bold text-gray-900 tracking-tight">LCP Alumni Portal</h1>
@@ -196,12 +182,12 @@ export default function Login() {
                 Register Here
               </Link>
             </p>
-            
+
             <Link to="/" className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-gray-600 transition-colors">
-               <ArrowLeft className="w-3 h-3" /> Back to Home
+              <ArrowLeft className="w-3 h-3" /> Back to Home
             </Link>
           </div>
-          
+
         </div>
       </div>
     </div>
