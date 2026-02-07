@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import { supabase } from '../../services/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
 
-import { 
-  Heart, 
-  Download, History, LayoutGrid, Loader2, 
-  Image as  ChevronRight, ExternalLink, X 
+import {
+  Heart,
+  Download, History, LayoutGrid, Loader2,
+  Image as ChevronRight, ExternalLink, X
 } from 'lucide-react';
 
 const AlumniDonations = () => {
@@ -21,14 +21,20 @@ const AlumniDonations = () => {
   const [isRedirectModalOpen, setIsRedirectModalOpen] = useState(false);
   const [targetCampaign, setTargetCampaign] = useState<any>(null);
 
-  useEffect(() => { 
-    fetchData(); 
+  useEffect(() => {
+    // Only fetch if we have user data or after initial auth check
+    const timer = setTimeout(() => {
+      fetchData();
+    }, 100); // Small delay to let auth context settle
+
+    return () => clearTimeout(timer);
   }, [user]);
 
   const fetchData = async () => {
     try {
       setLoading(true);
-      // 1. Fetch Active Campaigns
+
+      // 1. Fetch Active Campaigns (always works, no auth needed)
       const { data: camps } = await supabase.from('donation_campaigns').select('*').eq('status', 'active');
       setCampaigns(camps || []);
 
@@ -42,7 +48,7 @@ const AlumniDonations = () => {
         setMyHistory(history || []);
       }
     } catch (err) {
-      console.error(err);
+      console.error('AlumniDonations fetch error:', err);
     } finally {
       setLoading(false);
     }
@@ -50,28 +56,28 @@ const AlumniDonations = () => {
 
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-8 animate-in fade-in duration-500">
-      
+
       {/* 1. HEADER & NAVIGATION TABS */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-2xl font-black text-gray-900 flex items-center gap-2">
-            <Heart className="w-7 h-7 text-rose-500 fill-rose-500"/> Alumni Giving Hub
+            <Heart className="w-7 h-7 text-rose-500 fill-rose-500" /> Alumni Giving Hub
           </h1>
           <p className="text-gray-500 text-sm italic">Track your impact and support new LCP initiatives.</p>
         </div>
 
         <div className="flex bg-gray-100 p-1 rounded-2xl w-full md:w-auto">
-          <button 
+          <button
             onClick={() => setActiveTab('causes')}
             className={`flex-1 md:flex-none px-6 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 ${activeTab === 'causes' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500 hover:bg-gray-200'}`}
           >
-            <LayoutGrid className="w-4 h-4"/> Browse Causes
+            <LayoutGrid className="w-4 h-4" /> Browse Causes
           </button>
-          <button 
+          <button
             onClick={() => setActiveTab('history')}
             className={`flex-1 md:flex-none px-6 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 ${activeTab === 'history' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500 hover:bg-gray-200'}`}
           >
-            <History className="w-4 h-4"/> My Giving
+            <History className="w-4 h-4" /> My Giving
           </button>
         </div>
       </div>
@@ -85,40 +91,40 @@ const AlumniDonations = () => {
         /* --- CAUSES GRID: Visual cards katulad ng Landing Page --- */
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 animate-in slide-in-from-bottom-4 duration-500">
           {campaigns.length === 0 ? (
-             <div className="col-span-full py-20 text-center bg-gray-50 rounded-[2rem] border-2 border-dashed border-gray-200 text-gray-400 italic">
-                No active fundraisers at the moment.
-             </div>
+            <div className="col-span-full py-20 text-center bg-gray-50 rounded-[2rem] border-2 border-dashed border-gray-200 text-gray-400 italic">
+              No active fundraisers at the moment.
+            </div>
           ) : campaigns.map(camp => {
             const progress = Math.min((camp.current_amount / camp.target_amount) * 100, 100);
             return (
-              <div 
-                key={camp.id} 
-                onClick={() => { 
-                  setTargetCampaign(camp); 
-                  setIsRedirectModalOpen(true); 
-                }} 
+              <div
+                key={camp.id}
+                onClick={() => {
+                  setTargetCampaign(camp);
+                  setIsRedirectModalOpen(true);
+                }}
                 className="group cursor-pointer bg-white rounded-[2rem] border border-gray-100 shadow-sm hover:shadow-xl transition-all duration-500 overflow-hidden flex flex-col"
               >
-                 <div className="h-44 bg-slate-100 relative overflow-hidden">
-                    <img src={camp.image_url || 'https://via.placeholder.com/400x200'} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" alt={camp.title} />
-                    <div className="absolute top-4 left-4 bg-white/90 backdrop-blur px-3 py-1 rounded-full text-[10px] font-black text-blue-600 uppercase border border-blue-100 shadow-sm">{camp.category}</div>
-                 </div>
-                 <div className="p-6">
-                    <div className="flex justify-between items-start mb-2">
-                       <h4 className="font-bold text-gray-800 group-hover:text-blue-600 transition-colors line-clamp-1 flex-1">{camp.title}</h4>
-                       <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-blue-500 group-hover:translate-x-1 transition-all" />
+                <div className="h-44 bg-slate-100 relative overflow-hidden">
+                  <img src={camp.image_url || 'https://via.placeholder.com/400x200'} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" alt={camp.title} />
+                  <div className="absolute top-4 left-4 bg-white/90 backdrop-blur px-3 py-1 rounded-full text-[10px] font-black text-blue-600 uppercase border border-blue-100 shadow-sm">{camp.category}</div>
+                </div>
+                <div className="p-6">
+                  <div className="flex justify-between items-start mb-2">
+                    <h4 className="font-bold text-gray-800 group-hover:text-blue-600 transition-colors line-clamp-1 flex-1">{camp.title}</h4>
+                    <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-blue-500 group-hover:translate-x-1 transition-all" />
+                  </div>
+                  <p className="text-xs text-gray-500 line-clamp-2 mb-6 h-8">{camp.description || 'No description provided.'}</p>
+                  <div className="space-y-2 mt-auto">
+                    <div className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-emerald-500 transition-all duration-1000" style={{ width: `${progress}%` }}></div>
                     </div>
-                    <p className="text-xs text-gray-500 line-clamp-2 mb-6 h-8">{camp.description || 'No description provided.'}</p>
-                    <div className="space-y-2 mt-auto">
-                       <div className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
-                          <div className="h-full bg-emerald-500 transition-all duration-1000" style={{ width: `${progress}%` }}></div>
-                       </div>
-                       <div className="flex justify-between text-[10px] font-black uppercase tracking-tighter">
-                          <span className="text-emerald-600">₱{camp.current_amount.toLocaleString()}</span>
-                          <span className="text-gray-400">{progress.toFixed(0)}% Funded</span>
-                       </div>
+                    <div className="flex justify-between text-[10px] font-black uppercase tracking-tighter">
+                      <span className="text-emerald-600">₱{camp.current_amount.toLocaleString()}</span>
+                      <span className="text-gray-400">{progress.toFixed(0)}% Funded</span>
                     </div>
-                 </div>
+                  </div>
+                </div>
               </div>
             );
           })}
@@ -154,13 +160,12 @@ const AlumniDonations = () => {
                     <td className="p-5 text-emerald-600 font-black">₱{don.amount.toLocaleString()}</td>
                     <td className="p-5 text-gray-500 text-xs">{new Date(don.created_at).toLocaleDateString()}</td>
                     <td className="p-5">
-                       <span className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase border ${
-                         don.status === 'verified' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 
-                         don.status === 'rejected' ? 'bg-rose-50 text-rose-600 border-rose-100' : 
-                         'bg-yellow-50 text-yellow-600 border-yellow-100'
-                       }`}>
-                         {don.status}
-                       </span>
+                      <span className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase border ${don.status === 'verified' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' :
+                          don.status === 'rejected' ? 'bg-rose-50 text-rose-600 border-rose-100' :
+                            'bg-yellow-50 text-yellow-600 border-yellow-100'
+                        }`}>
+                        {don.status}
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -175,27 +180,27 @@ const AlumniDonations = () => {
         <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-[100] animate-in fade-in duration-300">
           <div className="bg-white p-8 rounded-[2.5rem] w-full max-w-sm shadow-2xl text-center relative animate-in zoom-in-95">
             <button onClick={() => setIsRedirectModalOpen(false)} className="absolute top-6 right-6 text-gray-400 hover:text-gray-600">
-               <X className="w-5 h-5" />
+              <X className="w-5 h-5" />
             </button>
-            
+
             <div className="w-20 h-20 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-6">
               <ExternalLink className="w-10 h-10" />
             </div>
-            
+
             <h3 className="text-2xl font-black text-gray-900 mb-2">Donate to this Cause?</h3>
             <p className="text-sm text-gray-500 mb-8 px-4 leading-relaxed">
               You are about to be redirected to our <b>Secure Donation Portal</b> to complete your contribution for {targetCampaign?.title}.
             </p>
-            
+
             <div className="flex flex-col gap-3">
-              <Link 
-                to={`/donate?campaignId=${targetCampaign?.id}&name=${encodeURIComponent(user?.name || '')}&email=${user?.email}`} 
+              <Link
+                to={`/donate?campaignId=${targetCampaign?.id}&name=${encodeURIComponent(user?.name || '')}&email=${user?.email}`}
                 className="w-full py-4 bg-blue-600 text-white font-bold rounded-2xl hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all flex items-center justify-center gap-2 group"
               >
                 Proceed to Portal <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </Link>
-              <button 
-                onClick={() => setIsRedirectModalOpen(false)} 
+              <button
+                onClick={() => setIsRedirectModalOpen(false)}
                 className="w-full py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors"
               >
                 Maybe Later

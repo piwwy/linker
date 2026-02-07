@@ -25,34 +25,57 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    let mounted = true;
+
     // 1. Check current session pag-load ng page
     const checkSession = async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user) {
+        if (session?.user && mounted) {
           await fetchProfile(session.user.id, session.user.email!);
         }
       } catch (error) {
         console.error('Session check error:', error);
       } finally {
-        setIsLoading(false);
+        if (mounted) setIsLoading(false);
       }
     };
 
     checkSession();
 
+    // Safety timeout: ensure loading is resolved within 5 seconds
+    const timeout = setTimeout(() => {
+      if (mounted) setIsLoading(false);
+    }, 5000);
+
     // 2. Makinig sa Login/Logout events real-time
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (session?.user) {
-        setIsLoading(true);
-        await fetchProfile(session.user.id, session.user.email!);
-      } else {
+    // Handle SIGNED_IN, INITIAL_SESSION for proper auth flow
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      console.log('Auth event:', event); // Debug log
+
+      // Skip TOKEN_REFRESHED events to avoid loading flash on tab switch
+      if (event === 'TOKEN_REFRESHED') {
+        return;
+      }
+
+      // Handle sign-in and initial session (for fresh login or page reload with existing session)
+      if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session?.user && mounted) {
+        try {
+          // Don't set loading=true to avoid flash, just update user
+          await fetchProfile(session.user.id, session.user.email!);
+        } catch (error) {
+          // Silently handle abort errors during registration flow
+          console.log('Profile fetch skipped (user may be registering):', error);
+        }
+      } else if (event === 'SIGNED_OUT' && mounted) {
         setUser(null);
         setIsLoading(false);
       }
     });
 
     return () => {
+      mounted = false;
+      clearTimeout(timeout);
       subscription.unsubscribe();
     };
   }, []);
@@ -76,8 +99,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           avatar: profile.avatar_url
         });
       } else {
-         // Fallback kung wala pang profile
-         setUser({ id: userId, email, name: 'User', role: 'guest' });
+        // Fallback kung wala pang profile
+        setUser({ id: userId, email, name: 'User', role: 'guest' });
       }
     } catch (err) {
       console.error('Profile fetch error:', err);

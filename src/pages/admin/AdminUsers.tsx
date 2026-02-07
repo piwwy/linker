@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../../services/supabaseClient';
-import AdminPageLayout from '../../components/admin/AdminPageLayout';
+import AdminPageLayout from './AdminPageLayout';
 import {
     Users, Loader2, Search, Mail, Calendar,
     GraduationCap, Filter, RefreshCw, Eye
@@ -165,8 +165,8 @@ const AdminUsers: React.FC = () => {
                             key={tab.key}
                             onClick={() => setFilter(tab.key)}
                             className={`flex-1 lg:flex-none px-4 py-2 rounded-lg text-sm font-semibold transition-all ${filter === tab.key
-                                    ? 'bg-white text-blue-700 shadow-sm'
-                                    : 'text-gray-600 hover:text-gray-900'
+                                ? 'bg-white text-blue-700 shadow-sm'
+                                : 'text-gray-600 hover:text-gray-900'
                                 }`}
                         >
                             {tab.label}

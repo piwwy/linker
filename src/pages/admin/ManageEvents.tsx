@@ -7,7 +7,7 @@ import {
   UploadCloud, Download, ChevronLeft, ChevronRight, LayoutGrid,
   Clock, Archive, History, Search, Users, CalendarCheck
 } from 'lucide-react';
-import AdminPageLayout from '../../components/admin/AdminPageLayout';
+import AdminPageLayout from './AdminPageLayout';
 
 const ManageEvents = () => {
   const { showToast } = useToast();

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../../services/supabaseClient';
-import AdminPageLayout from '../../components/admin/AdminPageLayout';
+import AdminPageLayout from './AdminPageLayout';
 import EmailService from '../../services/emailService';
 import {
   CheckCircle, XCircle,
@@ -153,12 +153,12 @@ const RegistrationApprovals: React.FC = () => {
       {/* Toast Notification */}
       {toast && toast.show && (
         <div className={`fixed top-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl border max-w-sm w-full bg-white ${toast.type === 'success' ? 'border-green-500' :
-            toast.type === 'warning' ? 'border-yellow-500' :
-              'border-red-500'
+          toast.type === 'warning' ? 'border-yellow-500' :
+            'border-red-500'
           }`}>
           <div className={`${toast.type === 'success' ? 'text-green-600' :
-              toast.type === 'warning' ? 'text-yellow-600' :
-                'text-red-600'
+            toast.type === 'warning' ? 'text-yellow-600' :
+              'text-red-600'
             }`}>
             {toast.type === 'success' ? <CheckCircle className="w-5 h-5" /> :
               toast.type === 'warning' ? <AlertTriangle className="w-5 h-5" /> :

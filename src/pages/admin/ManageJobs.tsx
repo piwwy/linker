@@ -10,14 +10,14 @@ import {
   Filter, UploadCloud, Globe, Home, BriefcaseIcon, Send,
   ShieldCheck
 } from 'lucide-react';
-import AdminPageLayout from '../../components/admin/AdminPageLayout';
+import AdminPageLayout from './AdminPageLayout';
 
 const ManageJobs = () => {
   const { showToast } = useToast();
   const [jobs, setJobs] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [filterTab, setFilterTab] = useState<'active' | 'archived'>('active');
-  
+
   // Modal & File States
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -32,20 +32,20 @@ const ManageJobs = () => {
   const [activeJobTitle, setActiveJobTitle] = useState('');
 
   const departments = [
-    'BSIT', 'BSCS', 'BSBA', 'BSHM', 'BSTM', 'BSOA', 
-    'BSCrim', 'BSEd', 'BSPsych', 'BSA', 'BSEntrep', 
+    'BSIT', 'BSCS', 'BSBA', 'BSHM', 'BSTM', 'BSOA',
+    'BSCrim', 'BSEd', 'BSPsych', 'BSA', 'BSEntrep',
     'BSRealEstate', 'BSCustoms'
   ];
 
   const [formData, setFormData] = useState({
-    title: '', 
-    company: '', 
-    location: '', 
-    type: 'Full-time', 
-    work_type: 'On-site', 
-    category: 'BSIT', 
-    description: '', 
-    target_courses: [] as string[], 
+    title: '',
+    company: '',
+    location: '',
+    type: 'Full-time',
+    work_type: 'On-site',
+    category: 'BSIT',
+    description: '',
+    target_courses: [] as string[],
     salary_range: '',
     image_url: ''
   });
@@ -108,14 +108,14 @@ const ManageJobs = () => {
     }
   };
 
-const openApplicantsList = async (jobId: string, jobTitle: string) => {
-  setIsApplicantsModalOpen(true);
-  setActiveJobTitle(jobTitle);
-  setFetchingApplicants(true);
-  try {
-    const { data, error } = await supabase
-      .from('job_applications')
-      .select(`
+  const openApplicantsList = async (jobId: string, jobTitle: string) => {
+    setIsApplicantsModalOpen(true);
+    setActiveJobTitle(jobTitle);
+    setFetchingApplicants(true);
+    try {
+      const { data, error } = await supabase
+        .from('job_applications')
+        .select(`
         id,
         alumni_id,
         applied_at,
@@ -124,21 +124,21 @@ const openApplicantsList = async (jobId: string, jobTitle: string) => {
         status,
         profiles!alumni_id ( first_name, last_name, email )
       `) // Ginagamit ang '!' para i-force ang specific foreign key link
-      .eq('job_id', jobId);
+        .eq('job_id', jobId);
 
-    if (error) throw error;
-    setApplicants(data || []);
-  } catch (err: any) {
-    showToast({ title: 'Fetch Error', message: err.message, type: 'error' });
-  } finally {
-    setFetchingApplicants(false);
-  }
-};
+      if (error) throw error;
+      setApplicants(data || []);
+    } catch (err: any) {
+      showToast({ title: 'Fetch Error', message: err.message, type: 'error' });
+    } finally {
+      setFetchingApplicants(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    
+
     let finalImageUrl = formData.image_url;
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -153,7 +153,7 @@ const openApplicantsList = async (jobId: string, jobTitle: string) => {
       }
 
       const payload = { ...formData, image_url: finalImageUrl, posted_by: user.id };
-      const { error } = isEditing 
+      const { error } = isEditing
         ? await supabase.from('jobs').update(payload).eq('id', editingId)
         : await supabase.from('jobs').insert([{ ...payload, status: 'active' }]);
 
@@ -170,14 +170,14 @@ const openApplicantsList = async (jobId: string, jobTitle: string) => {
 
   return (
     <AdminPageLayout title="Job Board Manager" subtitle="Manage campus career paths" icon={Briefcase}>
-      
+
       {/* 1. TOP ACTIONS */}
       <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
         <div className="flex bg-slate-100 p-1 rounded-2xl">
           <button onClick={() => setFilterTab('active')} className={`px-6 py-2.5 rounded-xl text-xs font-black uppercase transition-all ${filterTab === 'active' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500'}`}>Active</button>
           <button onClick={() => setFilterTab('archived')} className={`px-6 py-2.5 rounded-xl text-xs font-black uppercase transition-all ${filterTab === 'archived' ? 'bg-white text-amber-600 shadow-sm' : 'text-slate-500'}`}>Archived</button>
         </div>
-        <button 
+        <button
           onClick={() => { setFormData({ title: '', company: '', location: '', type: 'Full-time', work_type: 'On-site', category: 'BSIT', description: '', target_courses: [], salary_range: '', image_url: '' }); setFilePreview(null); setIsEditing(false); setIsModalOpen(true); }}
           className="bg-blue-600 text-white px-8 py-3.5 rounded-full font-black flex items-center gap-2 hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all"
         >
@@ -208,14 +208,14 @@ const openApplicantsList = async (jobId: string, jobTitle: string) => {
       {/* 2. JOB GRID */}
       <div className="grid md:grid-cols-3 gap-6">
         {jobs.filter(j => j.status === filterTab).map(job => (
-          <AdminResourceCard 
+          <AdminResourceCard
             key={job.id} title={job.title} subtitle={job.company} category={job.category} status={job.status} image={job.image_url}
             onEdit={() => { setFormData(job); setEditingId(job.id); setIsEditing(true); setIsModalOpen(true); }}
             onDelete={() => handleStatusToggle(job.id, job.status)}
           >
             <div className="mt-4 space-y-3">
               <div className="flex items-center justify-between text-[10px] font-black text-slate-400 uppercase">
-                <div className="flex items-center gap-1"><MapPin className="w-3 h-3 text-rose-500"/> {job.location}</div>
+                <div className="flex items-center gap-1"><MapPin className="w-3 h-3 text-rose-500" /> {job.location}</div>
                 <div className="bg-slate-100 px-2 py-0.5 rounded text-slate-600">{job.work_type}</div>
               </div>
               <button onClick={() => openApplicantsList(job.id, job.title)} className="w-full py-3 bg-blue-50 text-blue-600 rounded-xl text-[10px] font-black uppercase hover:bg-blue-600 hover:text-white transition-all border border-blue-100 flex items-center justify-center gap-2">
@@ -236,18 +236,18 @@ const openApplicantsList = async (jobId: string, jobTitle: string) => {
             <form onSubmit={handleSubmit} className="space-y-6">
               {/* Image Upload Box */}
               <div className="h-40 bg-slate-50 rounded-[2rem] border-2 border-dashed border-slate-200 flex items-center justify-center overflow-hidden relative group cursor-pointer">
-                {filePreview || formData.image_url ? <img src={filePreview || formData.image_url} className="w-full h-full object-cover" /> : <div className="text-center text-slate-400"><UploadCloud className="mx-auto mb-1"/><p className="text-[10px] font-black uppercase">Company Banner / Logo</p></div>}
+                {filePreview || formData.image_url ? <img src={filePreview || formData.image_url} className="w-full h-full object-cover" /> : <div className="text-center text-slate-400"><UploadCloud className="mx-auto mb-1" /><p className="text-[10px] font-black uppercase">Company Banner / Logo</p></div>}
                 <input type="file" accept="image/*" className="absolute inset-0 opacity-0 cursor-pointer" onChange={e => { const f = e.target.files?.[0]; if (f) { setJobFile(f); setFilePreview(URL.createObjectURL(f)); } }} />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-[9px] font-black uppercase text-slate-400 ml-2">Job Title</label>
-                  <input className="w-full p-4 bg-slate-50 rounded-full font-bold outline-none focus:ring-2 focus:ring-blue-100" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} required />
+                  <input className="w-full p-4 bg-slate-50 rounded-full font-bold outline-none focus:ring-2 focus:ring-blue-100" value={formData.title} onChange={e => setFormData({ ...formData, title: e.target.value })} required />
                 </div>
                 <div className="space-y-1">
                   <label className="text-[9px] font-black uppercase text-slate-400 ml-2">Company</label>
-                  <input className="w-full p-4 bg-slate-50 rounded-full font-bold outline-none focus:ring-2 focus:ring-blue-100" value={formData.company} onChange={e => setFormData({...formData, company: e.target.value})} required />
+                  <input className="w-full p-4 bg-slate-50 rounded-full font-bold outline-none focus:ring-2 focus:ring-blue-100" value={formData.company} onChange={e => setFormData({ ...formData, company: e.target.value })} required />
                 </div>
               </div>
 
@@ -257,12 +257,12 @@ const openApplicantsList = async (jobId: string, jobTitle: string) => {
                   <label className="text-[9px] font-black uppercase text-slate-400 ml-2">Work Location</label>
                   <div className="relative">
                     <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
-                    <input className="w-full pl-11 p-4 bg-slate-50 rounded-full font-bold outline-none" value={formData.location} onChange={e => setFormData({...formData, location: e.target.value})} placeholder="e.g., Manila, PH" />
+                    <input className="w-full pl-11 p-4 bg-slate-50 rounded-full font-bold outline-none" value={formData.location} onChange={e => setFormData({ ...formData, location: e.target.value })} placeholder="e.g., Manila, PH" />
                   </div>
                 </div>
                 <div className="space-y-1">
                   <label className="text-[9px] font-black uppercase text-slate-400 ml-2">Work Setup</label>
-                  <select className="w-full p-4 bg-slate-50 rounded-full font-bold appearance-none outline-none" value={formData.work_type} onChange={e => setFormData({...formData, work_type: e.target.value})}>
+                  <select className="w-full p-4 bg-slate-50 rounded-full font-bold appearance-none outline-none" value={formData.work_type} onChange={e => setFormData({ ...formData, work_type: e.target.value })}>
                     <option value="On-site">On-site</option><option value="Remote">Remote</option><option value="Hybrid">Hybrid</option>
                   </select>
                 </div>
@@ -272,7 +272,7 @@ const openApplicantsList = async (jobId: string, jobTitle: string) => {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-[9px] font-black uppercase text-slate-400 ml-2">Employment Type</label>
-                  <select className="w-full p-4 bg-slate-50 rounded-full font-bold outline-none" value={formData.type} onChange={e => setFormData({...formData, type: e.target.value})}>
+                  <select className="w-full p-4 bg-slate-50 rounded-full font-bold outline-none" value={formData.type} onChange={e => setFormData({ ...formData, type: e.target.value })}>
                     <option>Full-time</option><option>Part-time</option><option>Contract</option><option>Internship</option>
                   </select>
                 </div>
@@ -280,7 +280,7 @@ const openApplicantsList = async (jobId: string, jobTitle: string) => {
                   <label className="text-[9px] font-black uppercase text-slate-400 ml-2">Monthly Salary (₱)</label>
                   <div className="relative">
                     <DollarSign className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-500" />
-                    <input className="w-full pl-11 p-4 bg-emerald-50 text-emerald-700 rounded-full font-bold outline-none" placeholder="00000" value={formData.salary_range} onChange={e => setFormData({...formData, salary_range: e.target.value.replace(/[^0-9]/g, '')})} />
+                    <input className="w-full pl-11 p-4 bg-emerald-50 text-emerald-700 rounded-full font-bold outline-none" placeholder="00000" value={formData.salary_range} onChange={e => setFormData({ ...formData, salary_range: e.target.value.replace(/[^0-9]/g, '') })} />
                   </div>
                 </div>
               </div>
@@ -291,7 +291,7 @@ const openApplicantsList = async (jobId: string, jobTitle: string) => {
                 <div className="flex flex-wrap gap-2 p-2 bg-slate-50 rounded-[1.5rem] min-h-[40px]">
                   {formData.target_courses.map(dept => (
                     <span key={dept} className="bg-blue-600 text-white pl-4 pr-2 py-1.5 rounded-full text-[10px] font-black flex items-center gap-2 animate-in zoom-in">
-                      {dept} <button type="button" onClick={() => removeDept(dept)}><X className="w-3 h-3"/></button>
+                      {dept} <button type="button" onClick={() => removeDept(dept)}><X className="w-3 h-3" /></button>
                     </span>
                   ))}
                 </div>
@@ -301,12 +301,12 @@ const openApplicantsList = async (jobId: string, jobTitle: string) => {
                 </select>
               </div>
 
-              <textarea rows={3} className="w-full p-6 bg-slate-50 rounded-[2rem] border-none font-medium text-sm text-slate-600 outline-none resize-none" placeholder="Requirements & Job Description..." value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} />
+              <textarea rows={3} className="w-full p-6 bg-slate-50 rounded-[2rem] border-none font-medium text-sm text-slate-600 outline-none resize-none" placeholder="Requirements & Job Description..." value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} />
 
               <div className="flex gap-4">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-5 bg-slate-100 rounded-full font-black text-slate-400 uppercase text-[10px]">Discard</button>
                 <button type="submit" disabled={loading} className="flex-[2] py-5 bg-blue-600 text-white rounded-full font-black shadow-xl hover:bg-blue-700 uppercase text-[10px]">
-                  {loading ? <Loader2 className="animate-spin mx-auto"/> : 'Launch Posting Now'}
+                  {loading ? <Loader2 className="animate-spin mx-auto" /> : 'Launch Posting Now'}
                 </button>
               </div>
             </form>
@@ -335,7 +335,7 @@ const openApplicantsList = async (jobId: string, jobTitle: string) => {
                 </div>
               </div>
             </div>
-            
+
             <div className="p-6 max-h-[450px] overflow-y-auto space-y-6 bg-slate-50">
               {fetchingApplicants ? (
                 <div className="flex justify-center p-10"><Loader2 className="animate-spin text-blue-600" /></div>
@@ -349,30 +349,30 @@ const openApplicantsList = async (jobId: string, jobTitle: string) => {
                         <div className="w-12 h-12 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-black">
                           {app.profiles?.first_name?.charAt(0)}
                         </div>
-                       
-<p className="font-black text-slate-900 leading-none">
-  {app.profiles?.first_name} {app.profiles?.last_name}
-</p>
+
+                        <p className="font-black text-slate-900 leading-none">
+                          {app.profiles?.first_name} {app.profiles?.last_name}
+                        </p>
 
 
-<p className="text-[10px] font-bold text-blue-600 mt-1 uppercase tracking-widest">
-  {app.profiles?.email}
-</p>
+                        <p className="text-[10px] font-bold text-blue-600 mt-1 uppercase tracking-widest">
+                          {app.profiles?.email}
+                        </p>
                       </div>
                       <div className="flex gap-1">
-                         <button onClick={() => updateApplicationStatus(app.id, app.alumni_id, 'reviewed', activeJobTitle)} className={`p-2 rounded-lg transition-all ${app.status === 'reviewed' ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-600 hover:bg-blue-100'}`} title="Mark as Reviewed"><CheckCircle className="w-4 h-4"/></button>
-                         <button onClick={() => updateApplicationStatus(app.id, app.alumni_id, 'shortlisted', activeJobTitle)} className={`p-2 rounded-lg transition-all ${app.status === 'shortlisted' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'}`} title="Shortlist Candidate"><TrendingUp className="w-4 h-4"/></button>
-                         <button
-                           onClick={() => {
-                             if(window.confirm("Confirm hiring this alumni? This will update their profile status.")) {
-                               updateApplicationStatus(app.id, app.alumni_id, 'hired', activeJobTitle);
-                             }
-                           }}
-                           className={`p-2 rounded-lg transition-all ${app.status === 'hired' ? 'bg-emerald-600 text-white shadow-lg' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'}`}
-                           title="Mark as Hired"
-                         >
-                           <ShieldCheck className="w-4 h-4"/>
-                         </button>
+                        <button onClick={() => updateApplicationStatus(app.id, app.alumni_id, 'reviewed', activeJobTitle)} className={`p-2 rounded-lg transition-all ${app.status === 'reviewed' ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-600 hover:bg-blue-100'}`} title="Mark as Reviewed"><CheckCircle className="w-4 h-4" /></button>
+                        <button onClick={() => updateApplicationStatus(app.id, app.alumni_id, 'shortlisted', activeJobTitle)} className={`p-2 rounded-lg transition-all ${app.status === 'shortlisted' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'}`} title="Shortlist Candidate"><TrendingUp className="w-4 h-4" /></button>
+                        <button
+                          onClick={() => {
+                            if (window.confirm("Confirm hiring this alumni? This will update their profile status.")) {
+                              updateApplicationStatus(app.id, app.alumni_id, 'hired', activeJobTitle);
+                            }
+                          }}
+                          className={`p-2 rounded-lg transition-all ${app.status === 'hired' ? 'bg-emerald-600 text-white shadow-lg' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'}`}
+                          title="Mark as Hired"
+                        >
+                          <ShieldCheck className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
 
@@ -382,24 +382,24 @@ const openApplicantsList = async (jobId: string, jobTitle: string) => {
                     </div>
 
                     <div className="flex gap-2">
-                       {/* PORTFOLIO BUTTON */}
-                       {app.portfolio_url && (
-                         <a href={app.portfolio_url} target="_blank" rel="noreferrer" className="flex-1 py-3 bg-blue-50 text-blue-600 rounded-xl text-[10px] font-black uppercase text-center flex items-center justify-center gap-2 hover:bg-blue-100 transition-all border border-blue-100">
-                           <Globe className="w-3.5 h-3.5"/> View Portfolio
-                         </a>
-                       )}
-                       <button
-                         onClick={() => {
-                           const msg = prompt("Enter interview details (Date, Time, Link):");
-                           if (msg) updateApplicationStatus(app.id, app.alumni_id, 'shortlisted', activeJobTitle);
-                         }}
-                         className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase text-center flex items-center justify-center gap-2 hover:bg-blue-700 transition-all"
-                       >
-                         <Send className="w-3.5 h-3.5"/> Schedule Interview
-                       </button>
-                       <a href={`mailto:${app.profiles?.email}`} className="px-4 py-3 bg-slate-100 text-slate-600 rounded-xl flex items-center justify-center hover:bg-slate-200">
-                         <Users className="w-4 h-4"/>
-                       </a>
+                      {/* PORTFOLIO BUTTON */}
+                      {app.portfolio_url && (
+                        <a href={app.portfolio_url} target="_blank" rel="noreferrer" className="flex-1 py-3 bg-blue-50 text-blue-600 rounded-xl text-[10px] font-black uppercase text-center flex items-center justify-center gap-2 hover:bg-blue-100 transition-all border border-blue-100">
+                          <Globe className="w-3.5 h-3.5" /> View Portfolio
+                        </a>
+                      )}
+                      <button
+                        onClick={() => {
+                          const msg = prompt("Enter interview details (Date, Time, Link):");
+                          if (msg) updateApplicationStatus(app.id, app.alumni_id, 'shortlisted', activeJobTitle);
+                        }}
+                        className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase text-center flex items-center justify-center gap-2 hover:bg-blue-700 transition-all"
+                      >
+                        <Send className="w-3.5 h-3.5" /> Schedule Interview
+                      </button>
+                      <a href={`mailto:${app.profiles?.email}`} className="px-4 py-3 bg-slate-100 text-slate-600 rounded-xl flex items-center justify-center hover:bg-slate-200">
+                        <Users className="w-4 h-4" />
+                      </a>
                     </div>
                   </div>
                 ))

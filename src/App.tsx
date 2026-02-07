@@ -41,7 +41,7 @@ import AdminUsers from './pages/admin/AdminUsers';
 import AlumniDirectory from './pages/alumni/AlumniDirectory';
 import AlumniCommunity from './pages/alumni/AlumniCommunity';
 import AlumniResources from './pages/alumni/AlumniResources';
-import AlumniProfile from './components/alumni/AlumniProfile';
+import AlumniProfile from './pages/alumni/AlumniProfile';
 
 // alumni
 import AlumniDonations from './pages/alumni/AlumniDonations';
@@ -49,19 +49,19 @@ import AlumniDonations from './pages/alumni/AlumniDonations';
 import DonationManager from './pages/admin/DonationManager';
 // import DonationPortal from './pages/alumni/DonationPortal';
 
-import ReportGenerator from './components/admin/ReportGenerator';
-import TrainAI from './components/admin/TrainAI';
+import ReportGenerator from './pages/admin/ReportGenerator';
+import TrainAI from './pages/admin/TrainAI';
 // --- DASHBOARDS ---
 import AlumniDashboard from './components/dashboard/AlumniDashboard';
 import DashboardAdmin from './components/dashboard/DashboardAdmin';
 
 // --- LAYOUTS ---
 import DashboardLayout from './layouts/DashboardLayout';
-import AdminPageLayout from './components/admin/AdminPageLayout';
+import AdminPageLayout from './pages/admin/AdminPageLayout';
 
 import AlumniLayout from './layouts/AlumniLayout';
-import AlumniEvents from './components/alumni/AlumniEvents';
-import AlumniJobs from './components/alumni/AlumniJobs';
+import AlumniEvents from './pages/alumni/AlumniEvents';
+import AlumniJobs from './pages/alumni/AlumniJobs';
 import PublicDonationPage from './pages/PublicDonationPage';
 import DonationCollections from './pages/admin/DonationCollections';
 import ManageEvents from './pages/admin/ManageEvents';
