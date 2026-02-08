@@ -37,7 +37,8 @@ const AlumniNavbar: React.FC = () => {
     { name: 'Network', path: '/alumni/directory', icon: Users },
     { name: 'Careers', path: '/alumni/jobs', icon: Briefcase },
     { name: 'Events', path: '/alumni/events', icon: Calendar },
-    { name: 'News', path: '/alumni/announcements', icon: Bell },
+    { name: 'News', path: '/alumni/news', icon: Info },
+    { name: 'Alerts', path: '/alumni/announcements', icon: Bell },
     { name: 'Community', path: '/alumni/forum', icon: MessageSquare },
     { name: 'Giving', path: '/alumni/donations', icon: Heart },
   ];

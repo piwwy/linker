@@ -4,7 +4,7 @@ import { supabase } from '../../services/supabaseClient';
 import { useToast } from '../../context/ToastContext';
 import {
     Megaphone, Send, Users, Calendar, Trash2,
-    Loader2, X, Clock, RefreshCw, Plus
+    Loader2, X, Clock, RefreshCw, Plus, AlertTriangle
 } from 'lucide-react';
 
 interface Announcement {
@@ -38,6 +38,14 @@ const Announcements = () => {
     const [loading, setLoading] = useState(true);
     const [sending, setSending] = useState(false);
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
+
+    // Delete confirmation modal state
+    const [deleteModal, setDeleteModal] = useState<{ show: boolean; id: string; title: string }>({
+        show: false,
+        id: '',
+        title: ''
+    });
 
     // Form state
     const [form, setForm] = useState({
@@ -55,6 +63,23 @@ const Announcements = () => {
     useEffect(() => {
         fetchAnnouncements();
         fetchAlumniData();
+
+        // Subscribe to realtime changes for auto-refresh
+        const channel = supabase
+            .channel('announcements-realtime')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'announcements' },
+                () => {
+                    // Refresh data when any change happens
+                    fetchAnnouncements();
+                }
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
     }, []);
 
     const fetchAnnouncements = async () => {
@@ -151,17 +176,20 @@ const Announcements = () => {
                         type: form.targetType,
                         values: form.targetType !== 'all' ? form.targetValues : undefined
                     },
-                    created_by: user?.id
+                    created_by: user?.id,
+                    sent_email: false
                 }]);
 
             if (error) throw error;
 
-            // Log to audit
-            await supabase.from('audit_logs').insert([{
-                user_id: user?.id,
-                action: 'CREATED_ANNOUNCEMENT',
-                details: { module: 'Announcements', message: `Created announcement: ${form.title}` }
-            }]);
+            // Log to audit (silent - don't throw on error)
+            try {
+                await supabase.from('audit_logs').insert([{
+                    user_id: user?.id,
+                    action: 'CREATED_ANNOUNCEMENT',
+                    details: { module: 'Announcements', message: `Created announcement: ${form.title}` }
+                }]);
+            } catch { /* ignore audit errors */ }
 
             showToast({
                 title: 'Announcement Published!',
@@ -183,28 +211,36 @@ const Announcements = () => {
         setSending(false);
     };
 
-    const handleDelete = async (id: string, title: string) => {
-        if (!confirm('Are you sure you want to delete this announcement?')) return;
+    const openDeleteModal = (id: string, title: string) => {
+        setDeleteModal({ show: true, id, title });
+    };
+
+    const handleDeleteConfirm = async () => {
+        setIsDeleting(true);
 
         try {
             const { data: { user } } = await supabase.auth.getUser();
 
-            const { error } = await supabase.from('announcements').delete().eq('id', id);
+            const { error } = await supabase.from('announcements').delete().eq('id', deleteModal.id);
 
             if (error) throw error;
 
-            await supabase.from('audit_logs').insert([{
-                user_id: user?.id,
-                action: 'DELETED_ANNOUNCEMENT',
-                details: { module: 'Announcements', message: `Deleted announcement: ${title}` }
-            }]);
+            // Log to audit (silent - don't throw on error)
+            try {
+                await supabase.from('audit_logs').insert([{
+                    user_id: user?.id,
+                    action: 'DELETED_ANNOUNCEMENT',
+                    details: { module: 'Announcements', message: `Deleted announcement: ${deleteModal.title}` }
+                }]);
+            } catch { /* ignore audit errors */ }
 
             showToast({
                 title: 'Deleted',
-                message: `"${title}" has been removed.`,
+                message: `"${deleteModal.title}" has been removed.`,
                 type: 'success'
             });
 
+            setDeleteModal({ show: false, id: '', title: '' });
             fetchAnnouncements();
         } catch (error: any) {
             console.error('Error deleting announcement:', error);
@@ -214,6 +250,8 @@ const Announcements = () => {
                 type: 'error'
             });
         }
+
+        setIsDeleting(false);
     };
 
     const getCategoryStyle = (category: string) => {
@@ -335,7 +373,7 @@ const Announcements = () => {
                                         </div>
                                     </div>
                                     <button
-                                        onClick={() => handleDelete(announcement.id, announcement.title)}
+                                        onClick={() => openDeleteModal(announcement.id, announcement.title)}
                                         className="p-2 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                                     >
                                         <Trash2 className="w-4 h-4" />
@@ -347,7 +385,7 @@ const Announcements = () => {
                 </div>
             </div>
 
-            {/* Modal: Create Announcement (Like Events) */}
+            {/* Modal: Create Announcement */}
             {isModalOpen && (
                 <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4 z-[100] animate-in fade-in overflow-y-auto">
                     <div className="bg-white p-10 rounded-[3rem] w-full max-w-2xl shadow-2xl relative my-auto animate-in zoom-in-95">
@@ -424,8 +462,8 @@ const Announcements = () => {
                                             <label
                                                 key={item}
                                                 className={`flex items-center gap-2 p-3 rounded-xl cursor-pointer transition-all border-2 ${form.targetValues.includes(item)
-                                                        ? 'bg-blue-100 border-blue-400 text-blue-700'
-                                                        : 'bg-white border-transparent hover:bg-slate-100'
+                                                    ? 'bg-blue-100 border-blue-400 text-blue-700'
+                                                    : 'bg-white border-transparent hover:bg-slate-100'
                                                     }`}
                                             >
                                                 <input
@@ -461,6 +499,38 @@ const Announcements = () => {
                                 className="flex-[2] py-5 bg-blue-600 text-white rounded-3xl font-black shadow-2xl hover:bg-blue-700 active:scale-95 transition-all flex items-center justify-center gap-2"
                             >
                                 {sending ? <Loader2 className="animate-spin" /> : <><Send className="w-5 h-5" /> Publish Announcement</>}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Delete Confirmation Modal */}
+            {deleteModal.show && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in">
+                    <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95">
+                        <div className="p-6 text-center">
+                            <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <AlertTriangle className="w-8 h-8 text-red-600" />
+                            </div>
+                            <h3 className="text-xl font-bold text-gray-900 mb-2">Delete Announcement</h3>
+                            <p className="text-gray-500 text-sm">
+                                Are you sure you want to delete "<span className="font-bold text-gray-700">{deleteModal.title}</span>"? This action cannot be undone.
+                            </p>
+                        </div>
+                        <div className="flex border-t border-gray-100 bg-gray-50/50 p-4 gap-3">
+                            <button
+                                onClick={() => setDeleteModal({ show: false, id: '', title: '' })}
+                                className="flex-1 py-2.5 bg-white border border-gray-200 text-gray-700 font-bold rounded-xl hover:bg-gray-50"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleDeleteConfirm}
+                                disabled={isDeleting}
+                                className="flex-1 py-2.5 bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 flex items-center justify-center gap-2"
+                            >
+                                {isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Delete'}
                             </button>
                         </div>
                     </div>

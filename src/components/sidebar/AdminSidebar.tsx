@@ -75,7 +75,7 @@ const AdminSidebar: React.FC = () => {
       name: "Communication",
       icon: Mail,
       subItems: [
-        { name: "Email Blast", path: "/admin/communication/email", icon: Send },
+        { name: "Announcements", path: "/admin/communication/email", icon: Send },
         { name: "Reports", path: "/admin/reports", icon: FileText },
       ],
     },
@@ -210,8 +210,8 @@ const AdminSidebar: React.FC = () => {
                           key={idx}
                           to={sub.path}
                           className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-all duration-200 group ${isSubActive
-                              ? "text-blue-700 bg-blue-50 font-bold translate-x-1"
-                              : "text-gray-500 hover:text-gray-900 hover:bg-gray-50 group-hover:translate-x-1"
+                            ? "text-blue-700 bg-blue-50 font-bold translate-x-1"
+                            : "text-gray-500 hover:text-gray-900 hover:bg-gray-50 group-hover:translate-x-1"
                             }`}
                         >
                           <sub.icon className={`w-4 h-4 transition-all duration-300 ease-in-out 

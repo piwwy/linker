@@ -41,6 +41,7 @@ import AlumniCommunity from './pages/alumni/AlumniCommunity';
 import AlumniResources from './pages/alumni/AlumniResources';
 import AlumniProfile from './pages/alumni/AlumniProfile';
 import AlumniAnnouncements from './pages/alumni/AlumniAnnouncements';
+import AlumniNews from './pages/alumni/AlumniNews';
 
 // alumni
 import AlumniDonations from './pages/alumni/AlumniDonations';
@@ -67,6 +68,7 @@ import ManageEvents from './pages/admin/ManageEvents';
 
 import AuditTrail from './pages/admin/AuditTrail';
 import Announcements from './pages/admin/Announcements';
+import ManageNews from './pages/admin/ManageNews';
 //import DonationPortal from './pages/alumni/DonationPortal';
 
 // --- PROTECTED ROUTE (Role Checker) ---
@@ -185,6 +187,7 @@ function AppRoutes() {
                 />
               } />
               <Route path="events/calendar" element={<ManageEvents />} />
+              <Route path="news/manage" element={<ManageNews />} />
 
               <Route path="reports" element={<ReportGenerator />} />
               <Route path="train-ai" element={<TrainAI />} />
@@ -245,6 +248,7 @@ function AppRoutes() {
 
               <Route path="forum" element={<AlumniCommunity />} />
               <Route path="announcements" element={<AlumniAnnouncements />} />
+              <Route path="news" element={<AlumniNews />} />
               <Route path="resources" element={<AlumniResources />} />
             </Routes>
           </AlumniLayout>
