@@ -5,7 +5,7 @@ import { useNotifications } from './../context/NotificationContext';
 import {
   Briefcase, Calendar, Home, LogOut,
   Menu, X, Bell, ChevronDown,
-  Search, Users, MessageSquare, BookOpen, Settings,
+  Search, Users, MessageSquare, Settings,
   Heart, Info, Calendar as CalendarIcon
 } from 'lucide-react';
 
@@ -32,14 +32,14 @@ const AlumniNavbar: React.FC = () => {
   };
 
   // Updated Navigation Links based on Best Practices
- const navLinks = [
+  const navLinks = [
     { name: 'Dashboard', path: '/alumni/dashboard', icon: Home },
-    { name: 'Network', path: '/alumni/directory', icon: Users }, 
-    { name: 'Careers', path: '/alumni/jobs', icon: Briefcase }, 
-    { name: 'Events', path: '/alumni/events', icon: Calendar }, 
-    { name: 'Community', path: '/alumni/forum', icon: MessageSquare }, 
-    { name: 'Resources', path: '/alumni/resources', icon: BookOpen }, 
-    { name: 'Giving', path: '/alumni/donations', icon: Heart }, 
+    { name: 'Network', path: '/alumni/directory', icon: Users },
+    { name: 'Careers', path: '/alumni/jobs', icon: Briefcase },
+    { name: 'Events', path: '/alumni/events', icon: Calendar },
+    { name: 'News', path: '/alumni/announcements', icon: Bell },
+    { name: 'Community', path: '/alumni/forum', icon: MessageSquare },
+    { name: 'Giving', path: '/alumni/donations', icon: Heart },
   ];
 
   const isActive = (path: string) => location.pathname.startsWith(path);
@@ -48,7 +48,7 @@ const AlumniNavbar: React.FC = () => {
     <nav className="bg-white border-b border-gray-200 sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16">
-          
+
           {/* LEFT: Logo & Search */}
           <div className="flex items-center gap-6">
             {/* Logo */}
@@ -71,18 +71,17 @@ const AlumniNavbar: React.FC = () => {
               />
             </div>
           </div>
-          
+
           {/* CENTER: Navigation Links (Desktop) */}
           <div className="hidden lg:flex min-w-[70px] lg:gap-1 xl:gap-2 items-center">
             {navLinks.map((link) => (
               <Link
                 key={link.name}
                 to={link.path}
-                className={`flex flex-col items-center justify-center px-3 py-1 text-xs font-medium border-b-2 h-full transition-colors ${
-                  isActive(link.path)
-                    ? 'border-blue-600 text-blue-900'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
-                }`}
+                className={`flex flex-col items-center justify-center px-3 py-1 text-xs font-medium border-b-2 h-full transition-colors ${isActive(link.path)
+                  ? 'border-blue-600 text-blue-900'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                  }`}
               >
                 <link.icon className={`w-5 h-5 mb-1 ${isActive(link.path) ? 'text-blue-600' : 'text-gray-400'}`} />
                 {link.name}
@@ -92,7 +91,7 @@ const AlumniNavbar: React.FC = () => {
 
           {/* RIGHT: Profile & Mobile Toggle */}
           <div className="flex items-center gap-2 md:gap-4">
-            
+
             {/* Notification Bell */}
             <div className="relative">
               <button
@@ -151,7 +150,7 @@ const AlumniNavbar: React.FC = () => {
 
             {/* Profile Dropdown */}
             <div className="relative ml-2">
-              <button 
+              <button
                 onClick={() => setIsProfileOpen(!isProfileOpen)}
                 className="flex items-center gap-2 text-sm rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 p-1 hover:bg-gray-50 transition-colors"
               >
@@ -173,14 +172,14 @@ const AlumniNavbar: React.FC = () => {
                     <p className="text-sm font-bold text-gray-900">{user?.name}</p>
                     <p className="text-xs text-gray-500 truncate">{user?.email}</p>
                   </div>
-                  
+
                   <Link to="/alumni/profile" className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-blue-600">
                     <Users className="w-4 h-4" /> View Profile
                   </Link>
                   <Link to="/alumni/settings" className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-blue-600">
                     <Settings className="w-4 h-4" /> Settings
                   </Link>
-                  
+
                   <div className="border-t border-gray-100 mt-1 pt-1">
                     <button onClick={() => logout()} className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2">
                       <LogOut className="w-4 h-4" /> Sign out
@@ -204,22 +203,21 @@ const AlumniNavbar: React.FC = () => {
       {isMenuOpen && (
         <div className="lg:hidden bg-white border-t border-gray-100 pb-4 shadow-xl">
           <div className="p-4">
-             <input
-                type="text"
-                placeholder="Search..."
-                className="w-full bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-lg p-2.5 mb-2"
-              />
+            <input
+              type="text"
+              placeholder="Search..."
+              className="w-full bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-lg p-2.5 mb-2"
+            />
           </div>
           <div className="space-y-1 px-2">
             {navLinks.map((link) => (
               <Link
                 key={link.name}
                 to={link.path}
-                className={`block pl-3 pr-4 py-3 rounded-lg text-base font-medium transition-colors ${
-                  isActive(link.path)
-                    ? 'bg-blue-50 text-blue-700'
-                    : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                }`}
+                className={`block pl-3 pr-4 py-3 rounded-lg text-base font-medium transition-colors ${isActive(link.path)
+                  ? 'bg-blue-50 text-blue-700'
+                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                  }`}
                 onClick={() => setIsMenuOpen(false)}
               >
                 <div className="flex items-center gap-3">
@@ -228,9 +226,9 @@ const AlumniNavbar: React.FC = () => {
               </Link>
             ))}
             <div className="border-t border-gray-100 my-2 pt-2">
-               <button onClick={() => logout()} className="w-full text-left pl-3 pr-4 py-3 text-base font-medium text-red-600 hover:bg-red-50 rounded-lg flex items-center gap-3">
-                 <LogOut className="w-5 h-5" /> Sign Out
-               </button>
+              <button onClick={() => logout()} className="w-full text-left pl-3 pr-4 py-3 text-base font-medium text-red-600 hover:bg-red-50 rounded-lg flex items-center gap-3">
+                <LogOut className="w-5 h-5" /> Sign Out
+              </button>
             </div>
           </div>
         </div>

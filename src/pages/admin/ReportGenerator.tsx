@@ -1,53 +1,328 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import AdminPageLayout from './AdminPageLayout';
-import { FileText, Download, Filter, Lock, Loader2, AlertCircle } from 'lucide-react';
+import { supabase } from '../../services/supabaseClient';
+import {
+  FileText, Download, Filter, Lock, Loader2, AlertCircle,
+  Users, Briefcase, GraduationCap, TrendingUp, PieChart as PieChartIcon,
+  BarChart3, Calendar, RefreshCw
+} from 'lucide-react';
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
+  PieChart, Pie, Cell, LineChart, Line, AreaChart, Area
+} from 'recharts';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+
+interface Profile {
+  id: string;
+  batch_year: string;
+  course: string;
+  employment_status: string;
+  created_at: string;
+  status: string;
+}
+
+interface DonationStats {
+  total_amount: number;
+  total_count: number;
+}
+
+const COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#06B6D4'];
 
 const ReportGenerator = () => {
+  const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
-  const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [passwordInput, setPasswordInput] = useState('');
-  const [error, setError] = useState('');
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [donationStats, setDonationStats] = useState<DonationStats>({ total_amount: 0, total_count: 0 });
 
-  // Mock Filters
+  // Filters
   const [filters, setFilters] = useState({
     batch: 'All',
-    course: 'BSIT',
-    status: 'Employed'
+    course: 'All',
+    status: 'All'
   });
 
-  const handleGenerateClick = () => {
-    // Open Security Modal first
-    setPasswordInput('');
-    setError('');
-    setShowPasswordModal(true);
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      // Fetch alumni profiles
+      const { data: profilesData } = await supabase
+        .from('profiles')
+        .select('id, batch_year, course, employment_status, created_at, status')
+        .eq('role', 'alumni');
+
+      if (profilesData) setProfiles(profilesData);
+
+      // Fetch donation stats
+      const { data: donations } = await supabase
+        .from('donations')
+        .select('amount')
+        .eq('status', 'verified');
+
+      if (donations) {
+        const total = donations.reduce((sum, d) => sum + (d.amount || 0), 0);
+        setDonationStats({ total_amount: total, total_count: donations.length });
+      }
+    } catch (error) {
+      console.error('Error fetching data:', error);
+    }
+    setLoading(false);
   };
 
-  const confirmDownload = () => {
-    setGenerating(true);
-    setError('');
+  // Get unique values for filter dropdowns
+  const uniqueBatches = useMemo(() =>
+    ['All', ...new Set(profiles.map(p => p.batch_year).filter(Boolean))].sort()
+    , [profiles]);
 
-    // Simulate Password Check (In real world, this hits an API)
-    if (passwordInput !== 'admin123') {
-      setError('Incorrect Admin Password. Access Denied.');
-      setGenerating(false);
-      return;
+  const uniqueCourses = useMemo(() =>
+    ['All', ...new Set(profiles.map(p => p.course).filter(Boolean))].sort()
+    , [profiles]);
+
+  // Filtered profiles
+  const filteredProfiles = useMemo(() => {
+    return profiles.filter(p => {
+      if (filters.batch !== 'All' && p.batch_year !== filters.batch) return false;
+      if (filters.course !== 'All' && p.course !== filters.course) return false;
+      if (filters.status !== 'All' && p.employment_status !== filters.status) return false;
+      return true;
+    });
+  }, [profiles, filters]);
+
+  // Chart Data - Batch Distribution
+  const batchData = useMemo(() => {
+    const counts: Record<string, number> = {};
+    filteredProfiles.forEach(p => {
+      const year = p.batch_year || 'Unknown';
+      counts[year] = (counts[year] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-10) // Last 10 years
+      .map(([year, count]) => ({ year, count }));
+  }, [filteredProfiles]);
+
+  // Chart Data - Employment Status
+  const employmentData = useMemo(() => {
+    const counts: Record<string, number> = {};
+    filteredProfiles.forEach(p => {
+      const status = p.employment_status || 'Unknown';
+      counts[status] = (counts[status] || 0) + 1;
+    });
+    return Object.entries(counts).map(([name, value]) => ({ name, value }));
+  }, [filteredProfiles]);
+
+  // Chart Data - Course Distribution
+  const courseData = useMemo(() => {
+    const counts: Record<string, number> = {};
+    filteredProfiles.forEach(p => {
+      const course = p.course || 'Unknown';
+      counts[course] = (counts[course] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, 8)
+      .map(([name, value]) => ({ name, value }));
+  }, [filteredProfiles]);
+
+  // Chart Data - Registration Trend
+  const registrationTrend = useMemo(() => {
+    const counts: Record<string, number> = {};
+    filteredProfiles.forEach(p => {
+      if (p.created_at) {
+        const month = p.created_at.slice(0, 7); // YYYY-MM
+        counts[month] = (counts[month] || 0) + 1;
+      }
+    });
+    return Object.entries(counts)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-12) // Last 12 months
+      .map(([month, count]) => ({
+        month: new Date(month + '-01').toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
+        count
+      }));
+  }, [filteredProfiles]);
+
+  // Calculate stats
+  const stats = useMemo(() => {
+    const employed = filteredProfiles.filter(p =>
+      p.employment_status?.toLowerCase().includes('employed') &&
+      !p.employment_status?.toLowerCase().includes('unemployed')
+    ).length;
+    const verified = filteredProfiles.filter(p => p.status === 'verified').length;
+
+    return {
+      total: filteredProfiles.length,
+      employed,
+      employmentRate: filteredProfiles.length > 0 ? ((employed / filteredProfiles.length) * 100).toFixed(1) : '0',
+      verified
+    };
+  }, [filteredProfiles]);
+
+  // Generate PDF
+  const generatePDF = () => {
+    setGenerating(true);
+
+    try {
+      const doc = new jsPDF();
+      const pageWidth = doc.internal.pageSize.getWidth();
+
+      // Header
+      doc.setFillColor(59, 130, 246);
+      doc.rect(0, 0, pageWidth, 40, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(24);
+      doc.setFont('helvetica', 'bold');
+      doc.text('BCP Alumni Tracer Report', 14, 25);
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 35);
+
+      // Summary Stats
+      doc.setTextColor(0, 0, 0);
+      doc.setFontSize(16);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Summary Statistics', 14, 55);
+
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'normal');
+      const summaryData = [
+        ['Total Alumni', stats.total.toString()],
+        ['Employed Alumni', stats.employed.toString()],
+        ['Employment Rate', `${stats.employmentRate}%`],
+        ['Verified Accounts', stats.verified.toString()],
+        ['Total Donations', `₱${donationStats.total_amount.toLocaleString()}`],
+        ['Donation Count', donationStats.total_count.toString()]
+      ];
+
+      autoTable(doc, {
+        startY: 60,
+        head: [['Metric', 'Value']],
+        body: summaryData,
+        theme: 'striped',
+        headStyles: { fillColor: [59, 130, 246] },
+        margin: { left: 14, right: 14 }
+      });
+
+      // Batch Distribution Table
+      let finalY = (doc as any).lastAutoTable.finalY || 120;
+      doc.setFontSize(16);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Alumni by Batch Year', 14, finalY + 15);
+
+      autoTable(doc, {
+        startY: finalY + 20,
+        head: [['Batch Year', 'Count']],
+        body: batchData.map(d => [d.year, d.count.toString()]),
+        theme: 'striped',
+        headStyles: { fillColor: [16, 185, 129] },
+        margin: { left: 14, right: 14 }
+      });
+
+      // Employment Status Table
+      finalY = (doc as any).lastAutoTable.finalY || 180;
+      if (finalY > 240) {
+        doc.addPage();
+        finalY = 20;
+      }
+
+      doc.setFontSize(16);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Employment Status Distribution', 14, finalY + 15);
+
+      autoTable(doc, {
+        startY: finalY + 20,
+        head: [['Status', 'Count', 'Percentage']],
+        body: employmentData.map(d => [
+          d.name,
+          d.value.toString(),
+          `${((d.value / stats.total) * 100).toFixed(1)}%`
+        ]),
+        theme: 'striped',
+        headStyles: { fillColor: [245, 158, 11] },
+        margin: { left: 14, right: 14 }
+      });
+
+      // Footer
+      const pageCount = doc.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setFontSize(8);
+        doc.setTextColor(128);
+        doc.text(
+          `Page ${i} of ${pageCount} - BCP Alumni Management System`,
+          pageWidth / 2,
+          doc.internal.pageSize.getHeight() - 10,
+          { align: 'center' }
+        );
+      }
+
+      doc.save(`BCP_Alumni_Report_${new Date().toISOString().slice(0, 10)}.pdf`);
+    } catch (error) {
+      console.error('Error generating PDF:', error);
     }
 
-    // Simulate PDF Generation Process
-    setTimeout(() => {
-      setGenerating(false);
-      setShowPasswordModal(false);
-      alert(`Report Generated: ${filters.course}_${filters.batch}_Report.pdf \n(This would trigger a file download in production)`);
-    }, 2000);
+    setGenerating(false);
   };
 
+  if (loading) {
+    return (
+      <AdminPageLayout title="Reports & Analytics" subtitle="Generate tracer study reports and analytics" icon={FileText}>
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="flex flex-col items-center gap-3">
+            <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+            <p className="text-gray-500 font-medium">Loading analytics data...</p>
+          </div>
+        </div>
+      </AdminPageLayout>
+    );
+  }
+
   return (
-    <AdminPageLayout title="Report Generator" subtitle="Generate tracer study reports and analytics" icon={FileText}>
+    <AdminPageLayout title="Reports & Analytics" subtitle="Generate tracer study reports and analytics" icon={FileText}>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+        <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-2xl p-6 text-white shadow-lg">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 bg-white/20 rounded-xl"><Users className="w-5 h-5" /></div>
+            <span className="text-blue-100 text-sm font-medium">Total Alumni</span>
+          </div>
+          <h2 className="text-4xl font-black">{stats.total}</h2>
+        </div>
 
-        {/* Left: Configuration */}
-        <div className="md:col-span-1 space-y-6">
+        <div className="bg-gradient-to-br from-emerald-600 to-emerald-700 rounded-2xl p-6 text-white shadow-lg">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 bg-white/20 rounded-xl"><Briefcase className="w-5 h-5" /></div>
+            <span className="text-emerald-100 text-sm font-medium">Employed</span>
+          </div>
+          <h2 className="text-4xl font-black">{stats.employed}</h2>
+        </div>
+
+        <div className="bg-gradient-to-br from-amber-500 to-amber-600 rounded-2xl p-6 text-white shadow-lg">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 bg-white/20 rounded-xl"><TrendingUp className="w-5 h-5" /></div>
+            <span className="text-amber-100 text-sm font-medium">Employment Rate</span>
+          </div>
+          <h2 className="text-4xl font-black">{stats.employmentRate}%</h2>
+        </div>
+
+        <div className="bg-gradient-to-br from-violet-600 to-violet-700 rounded-2xl p-6 text-white shadow-lg">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 bg-white/20 rounded-xl"><GraduationCap className="w-5 h-5" /></div>
+            <span className="text-violet-100 text-sm font-medium">Donations</span>
+          </div>
+          <h2 className="text-3xl font-black">₱{donationStats.total_amount.toLocaleString()}</h2>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        {/* Left: Filters & Export */}
+        <div className="space-y-6">
           <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
             <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
               <Filter className="w-4 h-4" /> Filter Data
@@ -57,105 +332,178 @@ const ReportGenerator = () => {
               <div>
                 <label className="text-xs font-bold text-gray-500 uppercase">Batch Year</label>
                 <select
-                  className="w-full mt-1 p-2 border rounded-lg bg-white"
+                  className="w-full mt-1 p-3 border border-gray-200 rounded-xl bg-white font-medium focus:ring-2 focus:ring-blue-200 outline-none"
                   value={filters.batch}
                   onChange={e => setFilters({ ...filters, batch: e.target.value })}
                 >
-                  <option>All Batches</option>
-                  <option>2023</option>
-                  <option>2024</option>
-                  <option>2025</option>
+                  {uniqueBatches.map(b => <option key={b}>{b}</option>)}
                 </select>
               </div>
 
               <div>
                 <label className="text-xs font-bold text-gray-500 uppercase">Course</label>
                 <select
-                  className="w-full mt-1 p-2 border rounded-lg bg-white"
+                  className="w-full mt-1 p-3 border border-gray-200 rounded-xl bg-white font-medium focus:ring-2 focus:ring-blue-200 outline-none"
                   value={filters.course}
                   onChange={e => setFilters({ ...filters, course: e.target.value })}
                 >
-                  <option>BSIT</option>
-                  <option>BSCS</option>
-                  <option>BSBA</option>
+                  {uniqueCourses.map(c => <option key={c}>{c}</option>)}
                 </select>
               </div>
 
               <div>
                 <label className="text-xs font-bold text-gray-500 uppercase">Employment Status</label>
                 <select
-                  className="w-full mt-1 p-2 border rounded-lg bg-white"
+                  className="w-full mt-1 p-3 border border-gray-200 rounded-xl bg-white font-medium focus:ring-2 focus:ring-blue-200 outline-none"
                   value={filters.status}
                   onChange={e => setFilters({ ...filters, status: e.target.value })}
                 >
+                  <option>All</option>
                   <option>Employed</option>
+                  <option>Self-Employed</option>
                   <option>Unemployed</option>
-                  <option>Underemployed</option>
+                  <option>Freelance</option>
                 </select>
               </div>
             </div>
 
-            <button
-              onClick={handleGenerateClick}
-              className="w-full mt-6 bg-blue-600 text-white py-3 rounded-xl font-bold hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
-            >
-              <Download className="w-4 h-4" /> Generate PDF
-            </button>
-          </div>
-        </div>
-
-        {/* Right: Preview Area */}
-        <div className="md:col-span-2">
-          <div className="bg-gray-50 border-2 border-dashed border-gray-300 rounded-2xl h-full min-h-[400px] flex flex-col items-center justify-center text-gray-400">
-            <FileText className="w-16 h-16 mb-4 text-gray-300" />
-            <p className="font-medium">Document Preview</p>
-            <p className="text-sm">Select filters and click Generate to view report.</p>
-          </div>
-        </div>
-
-      </div>
-
-      {/* PASSWORD PROTECTION MODAL */}
-      {showPasswordModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
-          <div className="bg-white w-full max-w-sm rounded-2xl p-6 shadow-2xl">
-            <div className="flex items-center gap-3 mb-4 text-gray-800">
-              <div className="p-2 bg-red-100 text-red-600 rounded-lg"><Lock className="w-5 h-5" /></div>
-              <h3 className="font-bold text-lg">Security Check</h3>
-            </div>
-
-            <p className="text-sm text-gray-500 mb-4">
-              This document contains sensitive alumni data. Please enter your admin password to authorize the download.
-            </p>
-
-            <input
-              type="password"
-              placeholder="Enter Admin Password"
-              className="w-full p-3 border rounded-xl mb-3 focus:ring-2 focus:ring-red-500 outline-none"
-              value={passwordInput}
-              onChange={e => setPasswordInput(e.target.value)}
-            />
-
-            {error && (
-              <div className="flex items-center gap-2 text-xs text-red-600 font-bold mb-4 bg-red-50 p-2 rounded">
-                <AlertCircle className="w-3 h-3" /> {error}
-              </div>
-            )}
-
-            <div className="flex gap-3">
-              <button onClick={() => setShowPasswordModal(false)} className="flex-1 py-2 bg-gray-100 font-bold text-gray-600 rounded-lg">Cancel</button>
+            <div className="flex gap-3 mt-6">
               <button
-                onClick={confirmDownload}
-                disabled={generating}
-                className="flex-1 py-2 bg-red-600 font-bold text-white rounded-lg flex justify-center items-center gap-2"
+                onClick={fetchData}
+                className="flex-1 bg-gray-100 text-gray-700 py-3 rounded-xl font-bold hover:bg-gray-200 transition-colors flex items-center justify-center gap-2"
               >
-                {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Authorize'}
+                <RefreshCw className="w-4 h-4" /> Refresh
+              </button>
+              <button
+                onClick={generatePDF}
+                disabled={generating}
+                className="flex-1 bg-blue-600 text-white py-3 rounded-xl font-bold hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                {generating ? 'Generating...' : 'Export PDF'}
               </button>
             </div>
           </div>
-        </div>
-      )}
 
+          {/* Quick Stats */}
+          <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
+            <h3 className="font-bold text-gray-800 mb-4">Quick Summary</h3>
+            <div className="space-y-3">
+              <div className="flex justify-between items-center py-2 border-b border-gray-100">
+                <span className="text-gray-500">Filtered Results</span>
+                <span className="font-bold text-gray-900">{filteredProfiles.length}</span>
+              </div>
+              <div className="flex justify-between items-center py-2 border-b border-gray-100">
+                <span className="text-gray-500">Verified Alumni</span>
+                <span className="font-bold text-emerald-600">{stats.verified}</span>
+              </div>
+              <div className="flex justify-between items-center py-2">
+                <span className="text-gray-500">Total Donations</span>
+                <span className="font-bold text-violet-600">{donationStats.total_count}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Charts */}
+        <div className="lg:col-span-2 space-y-6">
+
+          {/* Registration Trend */}
+          <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
+            <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-blue-600" /> Registration Trend
+            </h3>
+            <div className="h-[200px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={registrationTrend}>
+                  <defs>
+                    <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Area type="monotone" dataKey="count" stroke="#3B82F6" fill="url(#colorCount)" strokeWidth={2} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Batch Distribution */}
+            <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
+              <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <BarChart3 className="w-4 h-4 text-emerald-600" /> Alumni by Batch
+              </h3>
+              <div className="h-[220px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={batchData} layout="vertical">
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                    <XAxis type="number" tick={{ fontSize: 11 }} />
+                    <YAxis dataKey="year" type="category" tick={{ fontSize: 11 }} width={50} />
+                    <Tooltip />
+                    <Bar dataKey="count" fill="#10B981" radius={[0, 4, 4, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* Employment Status Pie */}
+            <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
+              <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <PieChartIcon className="w-4 h-4 text-amber-600" /> Employment Status
+              </h3>
+              <div className="h-[220px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={employmentData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={40}
+                      outerRadius={70}
+                      paddingAngle={2}
+                      dataKey="value"
+                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                      labelLine={false}
+                    >
+                      {employmentData.map((_, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </div>
+
+          {/* Course Distribution */}
+          <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
+            <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+              <GraduationCap className="w-4 h-4 text-violet-600" /> Alumni by Course (Top 8)
+            </h3>
+            <div className="h-[200px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={courseData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                  <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-20} textAnchor="end" height={50} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+                    {courseData.map((_, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+      </div>
     </AdminPageLayout>
   );
 };

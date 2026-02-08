@@ -4,8 +4,6 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import {
   Briefcase,
   BarChart3,
-
-  Megaphone,
   FileText,
 
 } from 'lucide-react';
@@ -42,6 +40,7 @@ import AlumniDirectory from './pages/alumni/AlumniDirectory';
 import AlumniCommunity from './pages/alumni/AlumniCommunity';
 import AlumniResources from './pages/alumni/AlumniResources';
 import AlumniProfile from './pages/alumni/AlumniProfile';
+import AlumniAnnouncements from './pages/alumni/AlumniAnnouncements';
 
 // alumni
 import AlumniDonations from './pages/alumni/AlumniDonations';
@@ -67,6 +66,7 @@ import DonationCollections from './pages/admin/DonationCollections';
 import ManageEvents from './pages/admin/ManageEvents';
 
 import AuditTrail from './pages/admin/AuditTrail';
+import Announcements from './pages/admin/Announcements';
 //import DonationPortal from './pages/alumni/DonationPortal';
 
 // --- PROTECTED ROUTE (Role Checker) ---
@@ -176,13 +176,7 @@ function AppRoutes() {
 
 
               {/* 6. Communication & Reports */}
-              <Route path="communication/email" element={
-                <AdminPageLayout
-                  title="Email Blasts"
-                  subtitle="Send announcements to alumni batches"
-                  icon={Megaphone}
-                />
-              } />
+              <Route path="communication/email" element={<Announcements />} />
               <Route path="reports" element={
                 <AdminPageLayout
                   title="System Reports"
@@ -250,6 +244,7 @@ function AppRoutes() {
               <Route path="jobs" element={<AlumniJobs />} /> {/* Updated */}
 
               <Route path="forum" element={<AlumniCommunity />} />
+              <Route path="announcements" element={<AlumniAnnouncements />} />
               <Route path="resources" element={<AlumniResources />} />
             </Routes>
           </AlumniLayout>

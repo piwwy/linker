@@ -12,6 +12,8 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.91.0",
     "@types/react-google-recaptcha": "^2.1.9",
+    "jspdf": "^4.1.0",
+    "jspdf-autotable": "^5.0.7",
     "lucide-react": "^0.460.0",
     "react": "^18.3.1",
     "react-confetti": "^6.4.0",
