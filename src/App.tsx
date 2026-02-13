@@ -24,7 +24,7 @@ import Register from './pages/Register';
 import Alumni2FA from './pages/Alumni2FA';
 import PendingApproval from './pages/PendingApproval';
 import Onboarding from './pages/Onboarding';
-// REMOVED: import AdminLogin from './pages/AdminLogin'; <-- DELETE THIS
+// REMOVED: import AdminLogin from './pages/AdminLogin';
 import SignUpOptions from './pages/SignUpOptions';
 import AuthCallback from './pages/AuthCallback';
 
@@ -69,7 +69,7 @@ import ManageEvents from './pages/admin/ManageEvents';
 import AuditTrail from './pages/admin/AuditTrail';
 import Announcements from './pages/admin/Announcements';
 import ManageNews from './pages/admin/ManageNews';
-//import DonationPortal from './pages/alumni/DonationPortal';
+
 
 // --- PROTECTED ROUTE (Role Checker) ---
 interface ProtectedRouteProps {
